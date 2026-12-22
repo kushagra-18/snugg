@@ -1031,7 +1031,7 @@ pub(crate) mod tests {
         let (dir, vault, _) = vault();
         let source = dir.path().join("diary-of-robin.txt");
         fs::write(&source, "MARKER-CONTENT ".repeat(1000)).unwrap();
-        vault.import(&[source.clone()], None, &|_, _| {}).unwrap();
+        vault.import(std::slice::from_ref(&source), None, &|_, _| {}).unwrap();
         vault.create_note("MARKER-TITLE", "MARKER-BODY", None).unwrap();
         vault.create_secret("MARKER-SECRET", login(), None).unwrap();
         fs::remove_file(source).unwrap();
@@ -1088,10 +1088,10 @@ pub(crate) mod tests {
         let note = vault.create_note("Café plans", "Meet by the river", None).unwrap();
         let secret = vault.create_secret("Mail", login(), None).unwrap();
         let home = vault.create_collection("Home stuff").unwrap();
-        vault.set_membership(&[note.clone()], &home, true).unwrap();
+        vault.set_membership(std::slice::from_ref(&note), &home, true).unwrap();
         let tags = Some(vec!["#fun".into(), "Fun".into(), " ".into(), "100%".into()]);
         vault.update(&note, Patch { tags, ..Patch::default() }).unwrap();
-        vault.set_favorite(&[note.clone()], true).unwrap();
+        vault.set_favorite(std::slice::from_ref(&note), true).unwrap();
 
         assert_eq!(vault.row(&note).unwrap().tags, ["fun", "100%"]);
         assert_eq!(view(&vault, "favorites").len(), 1);
@@ -1120,12 +1120,12 @@ pub(crate) mod tests {
         fs::write(&source, b"data").unwrap();
         let id = vault.import(&[source], None, &|_, _| {}).unwrap().added.remove(0);
         let object = vault.row(&id).unwrap().object.unwrap();
-        assert!(vault.purge(&[id.clone()]).is_err());
-        vault.trash(&[id.clone()]).unwrap();
+        assert!(vault.purge(std::slice::from_ref(&id)).is_err());
+        vault.trash(std::slice::from_ref(&id)).unwrap();
         assert!(view(&vault, "all").is_empty());
-        vault.restore(&[id.clone()]).unwrap();
+        vault.restore(std::slice::from_ref(&id)).unwrap();
         assert_eq!(view(&vault, "all").len(), 1);
-        vault.trash(&[id.clone()]).unwrap();
+        vault.trash(std::slice::from_ref(&id)).unwrap();
         vault.empty_trash().unwrap();
         assert!(matches!(vault.row(&id), Err(Error::NotFound)));
         assert!(!vault.has_object(&object));
