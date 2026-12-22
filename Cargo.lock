@@ -4010,7 +4010,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "snugg"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "arboard",
  "block2",
@@ -4032,7 +4032,7 @@ dependencies = [
 
 [[package]]
 name = "snugg-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rpassword",
  "snugg-core",
@@ -4042,7 +4042,7 @@ dependencies = [
 
 [[package]]
 name = "snugg-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "argon2",
  "base64 0.23.1",

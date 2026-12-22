@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Search forgives typing mistakes, missing accents and missing spaces, shows why
   something matched, and can widen to the whole vault. Enter opens the first result.

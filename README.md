@@ -11,7 +11,7 @@ account and no telemetry, because there is nothing for them to talk to.
 
 ## Status
 
-Version 0.2, and not independently audited. Keep another copy of anything you
+Version 0.3, and not independently audited. Keep another copy of anything you
 can't afford to lose. Sync with a real Google account, Windows and Linux haven't
 been tried yet. [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) has the details.
 

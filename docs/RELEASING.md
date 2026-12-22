@@ -2,7 +2,7 @@
 
 1. Update the version in `package.json` and `Cargo.toml`,
    and write `CHANGELOG.md`.
-2. Push a tag such as `v0.2.0`.
+2. Push a tag such as `v0.3.0`.
 3. The Release workflow builds installers for macOS (Apple silicon and Intel),
    Windows x64 and Linux x64, adds `SHA256SUMS.txt`, and leaves a **draft**.
 4. Try the installers, then publish the draft.

@@ -37,6 +37,9 @@ jobs:
       - run: rustup toolchain install stable --profile minimal
       - if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.args }}
       - run: pnpm install --frozen-lockfile
       # Updates need a signing key, so without one the updater isn't built in.
       - name: Choose options
@@ -75,7 +78,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SNUGG_GOOGLE_CLIENT_ID: ${{ secrets.SNUGG_GOOGLE_CLIENT_ID }}
           SNUGG_GOOGLE_CLIENT_SECRET: ${{ secrets.SNUGG_GOOGLE_CLIENT_SECRET }}
-          SNUGG_REPOSITORY: https://github.com/${{ github.repository }}
+          # Left empty while the repository is private: the link would lead nowhere.
+          SNUGG_REPOSITORY: ${{ !github.event.repository.private && format('https://github.com/{0}', github.repository) || '' }}
           SNUGG_UPDATE_KEY: ${{ vars.SNUGG_UPDATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

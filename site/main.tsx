@@ -140,7 +140,7 @@ function Tour() {
 const limits: [string, string][] = [
   ["Bring back a lost password", "You get a recovery key when you make a vault. Lose both and nobody can open it, including us."],
   ["Protect a computer that's already infected", "Malware running as you can see what you see while the vault is open."],
-  ["Promise it's flawless", "It's version 0.2, and nobody independent has audited it. Keep another copy of anything you can't lose."],
+  ["Promise it's flawless", "It's version 0.3, and nobody independent has audited it. Keep another copy of anything you can't lose."],
   ["Replace a backup", "Deleting something on one computer deletes it on the others. Snugg makes encrypted backups to any folder."],
 ];
 
