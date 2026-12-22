@@ -1,7 +1,8 @@
 import { Lock, MoveHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { bytes } from "../src/lib/format";
+import { still, useSeen } from "./hooks";
 import { Thing } from "./scenery";
 
 const things: [name: string, art: number, size: number, id: string][] = [
@@ -25,8 +26,25 @@ export function sealedSize(size: number) {
 
 export function Sealed() {
   const [at, setAt] = useState(56);
+  const box = useRef<HTMLDivElement>(null);
+  const seen = useSeen(box, 0.6);
+  const touched = useRef(false);
+  // Sweeps across once when it comes into view, to show that it moves.
+  useEffect(() => {
+    if (!seen || touched.current || still()) return;
+    touched.current = true;
+    const began = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      const n = Math.min(1, Math.max(0, (now - began) / 1700));
+      setAt(94 - 38 * (1 - (1 - n) ** 4));
+      if (n < 1) frame = requestAnimationFrame(tick);
+    });
+    const stop = () => cancelAnimationFrame(frame);
+    addEventListener("pointerdown", stop, { once: true });
+    return stop;
+  }, [seen]);
   return (
-    <div className="sealed" style={{ "--at": `${at}%` } as React.CSSProperties}>
+    <div ref={box} className="sealed" style={{ "--at": `${at}%` } as React.CSSProperties}>
       <div className="sealed-heads" aria-hidden="true">
         <span>You see</span>
         <span>Google sees</span>

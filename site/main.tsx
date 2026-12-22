@@ -7,12 +7,12 @@ import { ArrowRight, Check, Copy, Pause, Play } from "lucide-react";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { Mascot } from "../src/brand/Mascot";
 import { Wordmark } from "../src/brand/Wordmark";
 import { chapters, Film, LENGTH } from "../src/screens/Film";
 import { Burrow } from "./Burrow";
 import { still, useScroll, useSeen } from "./hooks";
-import { Ground, Hazel, Meadow, Nest } from "./scenery";
+import { Nib } from "./Nib";
+import { Ground, Hazel, Meadow, Nest, Thicket, Wall } from "./scenery";
 import { Sealed } from "./Sealed";
 
 /** Set VITE_REPOSITORY when the code has a public home. */
@@ -34,23 +34,24 @@ function Nav() {
   );
 }
 
-const WIDE = 1160;
-const TALL = 710;
 
 /** The real interface on a pretend vault, drawn at full size and scaled. */
 function Demo() {
   const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [width, setWidth] = useState(1160);
+  // A phone gets the app's narrow layout, so there's something to read.
+  const [wide, tall] = width < 700 ? [760, 640] : [1160, 710];
+  const scale = width / wide;
   useEffect(() => {
-    const observer = new ResizeObserver(([e]) => setScale(e!.contentRect.width / WIDE));
+    const observer = new ResizeObserver(([e]) => setWidth(e!.contentRect.width));
     observer.observe(box.current!);
     return () => observer.disconnect();
   }, []);
   return (
     <div className="window" id="demo">
-      <Mascot size={210} className="on-top" />
-      <div ref={box} className="screen" style={{ height: TALL * scale }}>
-        <iframe src="./demo.html?theme=light" title="Snugg with a pretend vault. Try it." width={WIDE} height={TALL} style={{ transform: `scale(${scale})` }} />
+      <Nib size={210} className="on-top" />
+      <div ref={box} className="screen" style={{ height: tall * scale }}>
+        <iframe src="./demo.html?theme=light" title="Snugg with a pretend vault. Try it." width={wide} height={tall} style={{ transform: `scale(${scale})` }} />
         <span className="lights" aria-hidden="true" style={{ transform: `scale(${scale})` }}><i /><i /><i /></span>
       </div>
     </div>
@@ -68,7 +69,6 @@ function Hero() {
   return (
     <section className="hero" id="top">
       <div className="view" ref={meadow}><Meadow /></div>
-      <div className="branch" ref={branch}><Hazel /></div>
       <div className="wide">
         <div className="opening">
           <h1>Your private things, kept safe</h1>
@@ -84,6 +84,9 @@ function Hero() {
         <Demo />
         <p className="aside">This is the real interface with a pretend vault. Click around.</p>
       </div>
+      <Thicket side="left" />
+      <Thicket side="right" />
+      <div className="branch" ref={branch}><Hazel /></div>
     </section>
   );
 }
@@ -146,7 +149,8 @@ const commands = "pnpm install\npnpm tauri build";
 function Get() {
   const [copied, setCopied] = useState(false);
   return (
-    <section className="get" id="get" data-stop>
+    <section className="get" id="get">
+      <Wall at="50%" />
       <h2>Move in</h2>
       {repository ? (
         <p>Free and open source, made for macOS, Windows and Linux. Only the Mac version has been tried so far.</p>
@@ -172,7 +176,7 @@ function Get() {
           {copied ? <Check size={17} /> : <Copy size={17} />}
         </button>
       </div>
-      <Nest><Mascot size={300} /></Nest>
+      <Nest><Nib size={300} /></Nest>
     </section>
   );
 }
@@ -200,6 +204,7 @@ function Page() {
             <h2 className="below">Down here, it works without&nbsp;the internet</h2>
             <Burrow>
               <section className="limits" id="limits" data-stop>
+                <Wall at="82%" />
                 <h2>What Snugg can't do</h2>
                 <dl>
                   {limits.map(([what, why]) => (

@@ -4,7 +4,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { toggleTask } from "../src/lib/markdown";
 import { Markdown } from "../src/ui/Markdown";
 import { still, useScroll } from "./hooks";
-import { Hazelnut, Thing } from "./scenery";
+import { Hazelnut, Lost, props, Thing, Wall } from "./scenery";
 
 function Notes() {
   const [text, setText] = useState("## Before we go\n\n- [x] Book the ferry\n- [ ] Water the plants\n- [ ] Leave the key with **Ines**");
@@ -97,8 +97,17 @@ export function Burrow({ children }: { children: ReactNode }) {
         const r = el.getBoundingClientRect();
         return [r.left - box.left + r.width / 2, r.top - box.top + r.height / 2] as const;
       });
-      let d = `M${box.width / 2} -60`;
-      let [x, y] = [box.width / 2, -60];
+      // Starts as a hole in the grass and swings round the heading.
+      const top = 150 - root.offsetTop;
+      const edge = Math.min(box.width - 30, box.width * 0.93);
+      const roomy = box.width > 800;
+      let [x, y] = roomy ? [edge, top] : [box.width / 2, -70];
+      let d = `M${x} ${y}`;
+      if (roomy && stops[0]) {
+        const [nx, ny] = stops.shift()!;
+        d += `C${x} ${y + 330} ${nx} -110 ${nx} ${ny}`;
+        [x, y] = [nx, ny];
+      }
       for (const [nx, ny] of stops) {
         const half = (ny - y) / 2;
         d += `C${x} ${y + half} ${nx} ${ny - half} ${nx} ${ny}`;
@@ -116,7 +125,7 @@ export function Burrow({ children }: { children: ReactNode }) {
     const path = line.current;
     if (!path || !size.d || !nut.current) return;
     const box = area.current!.getBoundingClientRect();
-    const wanted = still() ? 0 : Math.min(box.height, Math.max(0, innerHeight * 0.52 - box.top));
+    const wanted = still() ? 0 : Math.min(box.height, Math.max(-600, innerHeight * 0.55 - box.top));
     // The tunnel only ever goes down, so the right point can be searched for.
     const total = path.getTotalLength();
     let [low, high] = [0, total];
@@ -131,17 +140,29 @@ export function Burrow({ children }: { children: ReactNode }) {
 
   return (
     <div ref={area} className="burrow">
-      <svg className="tunnel" width={size.w} height={size.h} aria-hidden="true">
-        <path ref={line} d={size.d} />
-        <g ref={nut}><Hazelnut husk={false} size={0.85} /></g>
+      <svg className="tunnel dug" width={size.w} height={size.h} aria-hidden="true"><path d={size.d} /></svg>
+      <svg className="tunnel" width={size.w} height={size.h} aria-hidden="true"><path ref={line} d={size.d} /></svg>
+      <svg className="nut" width={size.w} height={size.h} aria-hidden="true">
+        <g ref={nut}><Hazelnut husk={false} size={0.95} /></g>
       </svg>
-      {rooms.map(({ title, text, scene }) => (
+      <Lost what="worm" x="84%" y="5%" turn={-14} />
+      <Lost what="stones" x="4%" y="19%" />
+      <Lost what="key" x="8%" y="22.5%" turn={24} size={0.8} />
+      <Lost what="root" x="88%" y="33%" turn={70} size={1.3} />
+      <Lost what="shell" x="86%" y="37.5%" size={0.9} />
+      <Lost what="button" x="6%" y="46%" size={0.8} />
+      <Lost what="stones" x="12%" y="49.500%" turn={160} />
+      <Lost what="worm" x="1%" y="81%" turn={30} size={0.9} />
+      <Lost what="stones" x="91%" y="84%" turn={40} />
+      {rooms.map(({ title, text, scene }, n) => (
         <section key={title} className="room" data-stop>
+          <Wall at={["30%", "72%", "26%", "76%"][n]!} />
           <div className="words">
             <h3>{title}</h3>
             <p>{text}</p>
           </div>
-          {scene}
+          <div className="scene">{scene}</div>
+          <div className="prop">{props[n]}</div>
         </section>
       ))}
       {children}
