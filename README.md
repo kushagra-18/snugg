@@ -55,6 +55,10 @@ cargo test --workspace
 pnpm test
 ```
 
+`pnpm site` serves the landing page on <http://localhost:7777>, and
+`pnpm site:build` writes it to `dist-site`. Set `VITE_REPOSITORY` to the public
+address of the code to show download and source links.
+
 Set `SNUGG_DATA_DIR` to keep a development build away from your real vaults.
 
 ## Read more

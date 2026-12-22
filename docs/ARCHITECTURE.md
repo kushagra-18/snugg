@@ -6,6 +6,7 @@ src/                  React interface
   lib/store.ts        state and actions
   screens/Film.tsx    the tour, drawn as a function of time
   lib/mock.ts         pretend backend for browsers, never bundled
+site/                 the landing page, not part of the app
 src-tauri/            desktop shell
   commands.rs         the IPC boundary
   protocol.rs         snugg:// serves decrypted previews

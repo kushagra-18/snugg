@@ -10,6 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "site": "vite --config site/vite.config.ts",
+    "site:build": "vite build --config site/vite.config.ts",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -23,6 +25,8 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@fontsource-variable/gabarito": "^5.3.1",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.1",
     "@testing-library/react": "^16.3.3",

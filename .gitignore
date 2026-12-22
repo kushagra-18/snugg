@@ -1,6 +1,7 @@
 /target
 /node_modules
 /dist
+/dist-site
 /src-tauri/gen/schemas
 .DS_Store
 *.log

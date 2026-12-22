@@ -54,7 +54,7 @@ const At = ({ x = 0, y = 0, s = 1, o = 1, children }: { x?: number; y?: number; 
 const line = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** The four kinds of thing, each about 90 across, centred on the origin. */
-const things: ReactNode[] = [
+export const things: ReactNode[] = [
   <g key="photo">
     <rect x="-46" y="-38" width="92" height="76" rx="7" fill="var(--sheet)" stroke="var(--line-strong)" />
     <rect x="-39" y="-31" width="78" height="62" rx="3" fill="#a9bcc4" />

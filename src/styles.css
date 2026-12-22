@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "./";
 
 /* Raw values live here and nowhere else. */
 :root {
