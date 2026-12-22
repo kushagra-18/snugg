@@ -2,8 +2,6 @@
 
 # Snugg
 
-**Your little safe. Everywhere.**
-
 Snugg is an encrypted vault for the files, photos, notes and secrets you'd
 rather keep to yourself. It runs on macOS, Windows and Linux.
 
@@ -11,24 +9,24 @@ Everything is encrypted on your computer. If you want your vault on more than
 one, Snugg syncs it through your own Google Drive. There is no Snugg server, no
 account and no telemetry, because there is nothing for them to talk to.
 
-*Your data. Your cloud. Your keys.*
-
 ## Status
 
-Version 0.1, and not independently audited. Keep another copy of anything you
-can't afford to lose.
+Version 0.2, and not independently audited. Keep another copy of anything you
+can't afford to lose. Sync with a real Google account, Windows and Linux haven't
+been tried yet. [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) has the details.
 
 ## What it does
 
-- Stores files of any type, Markdown notes, and secrets such as logins, API
-  keys, SSH keys and cards.
+- Stores files of any type, Markdown notes and checklists, and secrets such as
+  logins, API keys, bank cards and recovery codes.
 - Works fully offline. Google Drive is optional and can be added later.
 - Previews images, video, audio, PDFs and text without writing decrypted copies
   to disk.
 - Organises with collections, tags, favorites and search.
-- Keeps earlier versions of notes and secrets.
+- Keeps earlier versions of notes and secrets, and asks you when two devices
+  changed the same one.
 - Makes encrypted backups to any folder, and opens vaults from them.
-- Locks itself when idle and clears copied secrets from the clipboard.
+- Locks itself when idle or asleep, and clears copied secrets from the clipboard.
 
 If you lose both your password and your recovery key, nobody can open your
 vault, including the people who wrote Snugg.
@@ -46,11 +44,11 @@ pnpm tauri build    # package it
 ```
 
 To sync with Google Drive you need a Google OAuth client. See
-[docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md).
+[docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md).
 
 To work on the interface alone, run `pnpm dev` and open
 <http://localhost:1420>. In a browser it uses a pretend vault. Add `?welcome`,
-`?locked`, `?empty`, `?many` or `?theme=dark` to see other states.
+`?tour`, `?locked`, `?empty`, `?many` or `?theme=dark` to see other states.
 
 ```sh
 cargo test --workspace
@@ -61,10 +59,14 @@ Set `SNUGG_DATA_DIR` to keep a development build away from your real vaults.
 
 ## Read more
 
-- [Vault format](docs/FORMAT.md)
-- [Security model](SECURITY.md), including what Snugg does not protect against
-- [Architecture](docs/ARCHITECTURE.md)
-- [Google Drive setup](docs/GOOGLE_DRIVE.md)
+- [Threat model](docs/THREAT_MODEL.md), including what Snugg does not protect against
+- [Cryptography](docs/CRYPTOGRAPHY.md), [vault format](docs/VAULT_FORMAT.md) and
+  [sync protocol](docs/SYNC_PROTOCOL.md)
+- [Privacy](docs/PRIVACY.md)
+- [Recovering a vault without the app](docs/RECOVERY.md)
+- [Architecture](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md) and
+  [releasing](docs/RELEASING.md)
+- [Google Drive setup](docs/GOOGLE_DRIVE_SETUP.md)
 
 ## License
 

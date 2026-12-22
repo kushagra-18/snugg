@@ -117,9 +117,13 @@ devices see files does not matter.
 
 * `v:<version-id>` is one immutable version of an item's content:
   `{ at, began, size, object }` for files, `{ at, began, size, body }` for notes
-  and `{ at, began, size, secret }` for secrets. `current` names the version in use. When
-  two devices edit the same note offline, both versions survive and one is
-  current.
+  and `{ at, began, size, secret }` for secrets. `current` names the version in use.
+* A version of a note or secret also has `parent`, the version it was written on
+  top of (`""` for the first), and `merged`, the versions it settled a conflict
+  with. Versions from 0.1.0 have neither and never count as conflicts.
+* A `secret` is `{ template, fields: [{ label, value, concealed }], expires?,
+  attachments? }`. `expires` is `YYYY-MM-DD`. `attachments` lists ids of file
+  items in the same vault.
 * `deleted: true` is permanent. Once seen, the item's other registers are
   dropped and later writes to it are ignored.
 * Rapid saves replace one another: a save made within five minutes of `began`,
@@ -133,25 +137,12 @@ A **snapshot** is `{ v: 1, registers: [[entity, field, value, lamport, device], 
 the whole state, plus the operations it includes. Those operations may then be
 deleted from remote storage, because merging the snapshot has the same effect.
 
-## Synchronisation order
+How devices exchange these files is in [SYNC_PROTOCOL.md](SYNC_PROTOCOL.md).
 
-1. Reconcile `vault.header`: verify the MAC, then the higher `revision` wins, with
-   ties going to the larger `mac`, compared as bytes. A
-   vault's first header is uploaded last, so a half-uploaded vault is never
-   offered to another device.
-2. Merge unseen snapshots, then unseen operations.
-3. Upload objects, then the operations that mention them, so a reference never
-   appears before its data.
-4. When 64 or more operations are present, upload a snapshot, then delete the
-   operations and older snapshots it covers.
-5. Delete the objects of permanently deleted items.
+## Compatibility
 
-## What storage can see
-
-The number of files, their padded sizes, upload times, the vault id, the header's
-creation time and the KDF parameters. It cannot see names, types, notes, tags,
-thumbnails, collections, or which operation touched which object.
-
-Storage can withhold files or serve old ones. A device that already holds newer
-state keeps it, but a brand-new device cannot detect that it was given a stale
-vault.
+Readers ignore JSON fields they don't know. Version 1 has gained `parent`,
+`merged`, `expires` and `attachments` this way, and vaults from Snugg 0.1.0 open
+unchanged. A change that older readers couldn't ignore safely needs `version: 2`,
+which they refuse to open. The local `index.db` has its own number,
+`PRAGMA user_version`, and is upgraded in place inside one transaction.

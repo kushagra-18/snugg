@@ -1,4 +1,4 @@
-//! Synchronisation. The order of steps is part of the format; see docs/FORMAT.md.
+//! Synchronisation. The order of steps is part of the protocol; see docs/SYNC_PROTOCOL.md.
 
 use std::collections::HashSet;
 use std::fs::File;

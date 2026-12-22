@@ -18,7 +18,7 @@ doesn't, or you'd rather use your own, this takes about ten minutes.
 
 ## Give it to Snugg
 
-In the app, open **Settings, Sync, Use my own Google client** and paste the
+In the app, open **Settings, Cloud, Use my own Google client** and paste the
 client ID, plus the secret if Google issued one.
 
 Or bake it into a build:

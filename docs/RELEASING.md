@@ -1,0 +1,37 @@
+# Releasing
+
+1. Update the version in `package.json` and `Cargo.toml`,
+   and write `CHANGELOG.md`.
+2. Push a tag such as `v0.2.0`.
+3. The Release workflow builds installers for macOS (Apple silicon and Intel),
+   Windows x64 and Linux x64, adds `SHA256SUMS.txt`, and leaves a **draft**.
+4. Try the installers, then publish the draft.
+
+## Repository secrets
+
+All optional. Never commit any of them.
+
+| Secret | Effect |
+| --- | --- |
+| `SNUGG_GOOGLE_CLIENT_ID`, `SNUGG_GOOGLE_CLIENT_SECRET` | People can connect Drive without making their own client |
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | With the variable `SNUGG_UPDATE_KEY`, turns on signed updates |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Signs and notarises macOS builds |
+
+## Signed updates
+
+```sh
+pnpm tauri signer generate -w ~/.tauri/snugg.key
+```
+
+Put the private key and its password in the secrets above, and the public key in a
+repository **variable** called `SNUGG_UPDATE_KEY`. Keep the private key somewhere
+safe: without it, installed copies can't be updated. Builds without a key have no
+updater at all and say nothing about updates. Snugg only looks for one when asked.
+
+## Unsigned builds
+
+Say so in the release notes. macOS will refuse to open an unsigned download until
+the person allows it in System Settings, under Privacy & Security, and Windows
+shows a SmartScreen warning. Update signatures and checksums don't change that:
+they show that a file wasn't altered, not who made it. Signing for Windows isn't
+set up in the workflow; Tauri's guide covers the options.

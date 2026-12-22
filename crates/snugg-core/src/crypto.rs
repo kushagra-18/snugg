@@ -1,4 +1,4 @@
-//! Keys and the encrypted container. See docs/FORMAT.md.
+//! Keys and the encrypted container. See docs/VAULT_FORMAT.md.
 
 use std::io::{self, Read, Seek, SeekFrom, Write};
 

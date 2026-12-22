@@ -1,7 +1,7 @@
 name: Release
 
 # Builds installers and attaches them to a draft release. They are unsigned
-# until signing certificates are added as secrets.
+# until keys are added as secrets. See docs/RELEASING.md.
 on:
   push:
     tags: ["v*"]
@@ -16,7 +16,9 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            args: --target universal-apple-darwin
+            args: --target aarch64-apple-darwin
+          - os: macos-latest
+            args: --target x86_64-apple-darwin
           - os: ubuntu-22.04
           - os: windows-latest
     runs-on: ${{ matrix.os }}
@@ -36,13 +38,61 @@ jobs:
       - if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: pnpm install --frozen-lockfile
+      # Updates need a signing key, so without one the updater isn't built in.
+      - name: Choose options
+        id: options
+        shell: bash
+        env:
+          PUBLIC_KEY: ${{ vars.SNUGG_UPDATE_KEY }}
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" = true ] && [ -n "$PUBLIC_KEY" ]; then
+            printf '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"%s"}}}' "$PUBLIC_KEY" > updater.json
+            echo "extra=--features updater --config updater.json" >> "$GITHUB_OUTPUT"
+          fi
+      # An empty certificate would fail the build, so set these only when real.
+      - name: Use the Apple certificate, if there is one
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          ID: ${{ secrets.APPLE_ID }}
+          PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          [ -n "$CERTIFICATE" ] || exit 0
+          {
+            echo "APPLE_CERTIFICATE<<EOF"; echo "$CERTIFICATE"; echo "EOF"
+            echo "APPLE_CERTIFICATE_PASSWORD=$CERTIFICATE_PASSWORD"
+            echo "APPLE_SIGNING_IDENTITY=$IDENTITY"
+            echo "APPLE_ID=$ID"
+            echo "APPLE_PASSWORD=$PASSWORD"
+            echo "APPLE_TEAM_ID=$TEAM"
+          } >> "$GITHUB_ENV"
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SNUGG_GOOGLE_CLIENT_ID: ${{ secrets.SNUGG_GOOGLE_CLIENT_ID }}
           SNUGG_GOOGLE_CLIENT_SECRET: ${{ secrets.SNUGG_GOOGLE_CLIENT_SECRET }}
+          SNUGG_REPOSITORY: https://github.com/${{ github.repository }}
+          SNUGG_UPDATE_KEY: ${{ vars.SNUGG_UPDATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Snugg ${{ github.ref_name }}
           releaseDraft: true
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} ${{ steps.options.outputs.extra }}
+
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh release download "${{ github.ref_name }}" --dir files
+          cd files && sha256sum -- * > ../SHA256SUMS.txt
+      - run: gh release upload "${{ github.ref_name }}" SHA256SUMS.txt

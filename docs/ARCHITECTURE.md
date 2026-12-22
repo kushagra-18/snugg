@@ -4,12 +4,14 @@
 src/                  React interface
   lib/api.ts          every call the interface can make
   lib/store.ts        state and actions
+  screens/Film.tsx    the tour, drawn as a function of time
   lib/mock.ts         pretend backend for browsers, never bundled
 src-tauri/            desktop shell
   commands.rs         the IPC boundary
   protocol.rs         snugg:// serves decrypted previews
   state.rs            the open vault, sync loop, auto-lock, clipboard
-  device.rs           credential store and Touch ID
+  device.rs           credential store, Touch ID, screen lock
+  menu.rs             the macOS menu bar
 crates/snugg-core/    everything else, with no dependency on Tauri
   crypto.rs           keys, vault header, encrypted streams
   store.rs            SQLCipher database and register merging
@@ -18,6 +20,8 @@ crates/snugg-core/    everything else, with no dependency on Tauri
   remote.rs           the Remote trait and the folder remote
   drive.rs, oauth.rs  the Google Drive remote and sign-in
   library.rs          vaults on this device, and preferences
+  recovery.rs         reading a vault without the app
+crates/snugg-cli/     the recovery tool
 ```
 
 ## Rules
@@ -39,7 +43,8 @@ sync, backup and opening a vault on a new device share most of their code.
 
 Implement `Remote` in `remote.rs`: list, read and write the header, upload,
 download and delete. `sync.rs` needs nothing else. Run it through the tests in
-`sync.rs`, which use the folder remote.
+`sync.rs`, which use the folder remote. If the provider can say what changed, also
+implement `list_from`.
 
 ## Locking
 

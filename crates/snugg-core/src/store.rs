@@ -242,7 +242,7 @@ fn discard(tx: &Transaction, object: Option<String>) -> Result<()> {
     Ok(())
 }
 
-/// Merges one register. Order never matters; see docs/FORMAT.md.
+/// Merges one register. Order never matters; see docs/VAULT_FORMAT.md.
 fn merge(tx: &Transaction, set: &Set, lamport: i64, device: &str) -> Result<()> {
     let (entity, field, value) = set;
     if let Some((_, known, author)) = register(tx, entity, "deleted")? {
