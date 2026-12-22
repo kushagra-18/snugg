@@ -22,6 +22,8 @@ function useTheme() {
     system.addEventListener("change", apply);
     return () => system.removeEventListener("change", apply);
   }, [theme]);
+  const platform = useStore((s) => s.platform);
+  useEffect(() => void (document.documentElement.dataset.platform = platform), [platform]);
   const accent = useStore((s) => s.preferences.accent);
   useEffect(() => void (document.documentElement.dataset.accent = accent), [accent]);
 }
@@ -43,8 +45,10 @@ function useActivity() {
 
 function Toasts() {
   const toasts = useStore((s) => s.toasts);
+  // Leave room for the selection bar.
+  const raised = useStore((s) => s.selection.ids.size > 1 && !s.open);
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex flex-col items-center gap-2">
+    <div role="status" className={cx("pointer-events-none fixed inset-x-4 z-[60] flex flex-col items-center gap-2", raised ? "bottom-20" : "bottom-5")}>
       {toasts.map((t) => (
         <div
           key={t.id}

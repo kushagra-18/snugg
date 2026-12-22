@@ -7,6 +7,7 @@ import { continueList, type Edit, hasMarkup, switchTask, toggleTask } from "../l
 import { attempt, favorite, refresh, show, trash, useStore } from "../lib/store";
 import { cx, IconButton } from "../ui/controls";
 import { Markdown } from "../ui/Markdown";
+import { SidebarButton } from "../ui/SidebarButton";
 import { ConflictNotice } from "./Conflict";
 import { useDetail } from "./Inspector";
 
@@ -77,6 +78,7 @@ function Editor({ detail }: { detail: ItemDetail }) {
   return (
     <div className="fade flex min-h-0 flex-1 flex-col">
       <header data-tauri-drag-region className="flex h-[52px] shrink-0 items-center gap-1 px-3">
+        <SidebarButton />
         <IconButton label="Back" hint="Esc" onClick={() => show(null)}>
           <ArrowLeft size={16} />
         </IconButton>
@@ -100,7 +102,7 @@ function Editor({ detail }: { detail: ItemDetail }) {
           {reading ? <Pencil size={15} /> : <BookOpen size={15} />}
         </IconButton>
         <IconButton label={detail.favorite ? "Remove from Favorites" : "Add to Favorites"} onClick={() => void favorite([detail])}>
-          <Heart size={15} fill={detail.favorite ? "currentColor" : "none"} className={cx(detail.favorite && "text-danger")} />
+          <Heart size={15} fill={detail.favorite ? "currentColor" : "none"} className={cx(detail.favorite && "text-rose")} />
         </IconButton>
         <IconButton
           label="Move to Trash"
@@ -115,7 +117,7 @@ function Editor({ detail }: { detail: ItemDetail }) {
       </header>
       <ConflictNotice item={detail} className="mx-auto w-full max-w-[556px]" />
       <div className="min-h-0 flex-1 overflow-y-auto" onClick={() => text.current?.focus()}>
-        <div className="mx-auto flex min-h-full max-w-[620px] flex-col px-8 pt-7 pb-10" onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto flex min-h-full max-w-[620px] flex-col px-8 pt-7 pb-10 max-sm:px-5" onClick={(e) => e.stopPropagation()}>
           <input
             autoFocus={!name}
             value={name}
@@ -129,7 +131,7 @@ function Editor({ detail }: { detail: ItemDetail }) {
                 text.current?.focus();
               }
             }}
-            className="w-full bg-transparent text-xl font-semibold tracking-[-0.01em] outline-none"
+            className="w-full bg-transparent font-display text-[28px] leading-9 font-semibold outline-none"
           />
           {reading ? (
             <div className="mt-2 flex-1" onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && setReading(false)}>

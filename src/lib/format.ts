@@ -93,5 +93,6 @@ export const isVideo = (item: Item) => item.mime.startsWith("video/");
 export const isText = (item: Item) =>
   item.mime.startsWith("text/") || ["application/json", "application/xml"].includes(item.mime);
 
-export const mac = navigator.userAgent.includes("Mac");
+const pretend = import.meta.env.DEV ? new URLSearchParams(location.search).get("platform") : null;
+export const mac = pretend ? pretend === "macos" : navigator.userAgent.includes("Mac");
 export const shortcut = (key: string) => (mac ? `⌘${key}` : `Ctrl+${key}`);

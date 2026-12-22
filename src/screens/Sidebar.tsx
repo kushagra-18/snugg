@@ -15,6 +15,7 @@ import {
   KeyRound,
   LaptopMinimal,
   Lock,
+  PanelLeft,
   Pencil,
   Pin,
   Plus,
@@ -26,10 +27,11 @@ import {
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
+import { Mascot } from "../brand/Mascot";
 import { Wordmark } from "../brand/Wordmark";
 import { api, type SyncStatus } from "../lib/api";
 import { ago, count, shortcut } from "../lib/format";
-import { attempt, go, leaveFor, notices, pin, places, refresh, show, useStore } from "../lib/store";
+import { attempt, go, leaveFor, notices, pin, places, refresh, show, toggleSidebar, useStore } from "../lib/store";
 import { Confirm, cx, type Entry, IconButton, Menu, RightClick } from "../ui/controls";
 import { EmptyTrash } from "./EmptyTrash";
 
@@ -46,6 +48,19 @@ const icons: Record<string, ComponentType<{ size?: number; className?: string }>
   expiring: CalendarClock,
 };
 
+const tones: Record<string, string> = {
+  all: "text-accent",
+  media: "text-sky",
+  documents: "text-clay",
+  notes: "text-sand",
+  secrets: "text-moss",
+  favorites: "text-rose",
+  recent: "text-plum",
+  trash: "text-soft",
+  conflicts: "text-danger",
+  expiring: "text-sand",
+};
+
 function Row({
   icon,
   label,
@@ -53,8 +68,10 @@ function Row({
   active,
   onClick,
   entries,
+  tone = "text-soft",
 }: {
   icon: ReactNode;
+  tone?: string;
   label: string;
   number?: number;
   active: boolean;
@@ -67,11 +84,11 @@ function Row({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left",
-        active ? "bg-ink/10 font-medium" : "hover:bg-hover",
+        "flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-left",
+        active ? "bg-raised font-medium shadow-[0_1px_2px_#00000014,0_0_0_1px_var(--line)]" : "hover:bg-hover",
       )}
     >
-      <span className={active ? "text-accent" : "text-soft"}>{icon}</span>
+      <span className={tone}>{icon}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {!!number && (
         <span className="text-sm font-normal text-soft tabular-nums">{number.toLocaleString()}</span>
@@ -158,47 +175,54 @@ export function Sidebar() {
     else await refresh();
   };
 
+  const switcher = (
+    <Menu
+      width={204}
+      entries={[
+        ...vaults.map((v) => ({
+          label: v.id === vaultId ? (overview?.name ?? v.name) : v.name,
+          checked: v.id === vaultId,
+          run: () => void (v.id !== vaultId && leaveFor(v.id)),
+        })),
+        "divider",
+        { label: "Add a vault…", checked: false, run: () => void leaveFor(null) },
+      ]}
+    >
+      <button
+        type="button"
+        className="flex h-8 w-full min-w-0 items-center gap-1.5 rounded-md px-2 text-left hover:bg-hover"
+      >
+        <span className="min-w-0 flex-1 truncate font-display text-lg font-semibold">
+          {overview?.name ?? " "}
+        </span>
+        <ChevronsUpDown size={13} className="text-faint" />
+      </button>
+    </Menu>
+  );
+
   return (
     <nav aria-label="Vault" className="flex h-full flex-col bg-side">
       <div
         data-tauri-drag-region
-        className={cx("flex h-[52px] shrink-0 items-center", platform === "macos" ? "justify-end pr-4" : "px-4")}
+        className={cx("flex shrink-0 items-center", platform === "macos" ? "h-[52px] pr-2.5 pl-[84px]" : "h-[52px] px-2.5")}
       >
-        <Wordmark height={16} className="pointer-events-none text-soft" />
+        {platform === "macos" ? <Wordmark height={16} className="pointer-events-none text-soft" /> : switcher}
+        <span className="pointer-events-none flex-1" />
+        <IconButton label="Hide sidebar" hint={shortcut("\\")} onClick={toggleSidebar}>
+          <PanelLeft size={16} />
+        </IconButton>
       </div>
-      <div className="px-2.5 pb-2">
-        <Menu
-          width={204}
-          entries={[
-            ...vaults.map((v) => ({
-              label: v.id === vaultId ? (overview?.name ?? v.name) : v.name,
-              checked: v.id === vaultId,
-              run: () => void (v.id !== vaultId && leaveFor(v.id)),
-            })),
-            "divider",
-            { label: "Add a vault…", checked: false, run: () => void leaveFor(null) },
-          ]}
-        >
-          <button
-            type="button"
-            className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover"
-          >
-            <span className="min-w-0 flex-1 truncate text-lg font-semibold">
-              {overview?.name ?? " "}
-            </span>
-            <ChevronsUpDown size={13} className="text-faint" />
-          </button>
-        </Menu>
-      </div>
+      {platform === "macos" && <div className="px-2.5 pb-2">{switcher}</div>}
 
-      <div className="min-h-0 flex-1 space-y-px overflow-y-auto px-2.5 pb-3">
+      <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5 pt-px pb-12">
         {Object.entries(places).map(([view, label]) => {
           const Icon = icons[view]!;
           const active = place.view === view && !place.collection && !place.tag;
           return (
             <div key={view} className={view === "favorites" ? "pt-3" : undefined}>
               <Row
-                icon={<Icon size={15} />}
+                icon={<Icon size={16} />}
+                tone={tones[view]}
                 label={label}
                 number={overview?.counts[view]}
                 active={active}
@@ -226,7 +250,7 @@ export function Sidebar() {
           const number = overview?.counts[view];
           if (!number && !active) return null;
           return (
-            <Row key={view} icon={<Icon size={15} />} label={label} number={number} active={active} onClick={() => go({ view })} />
+            <Row key={view} icon={<Icon size={16} />} tone={tones[view]} label={label} number={number} active={active} onClick={() => go({ view })} />
           );
         })}
 
@@ -304,13 +328,14 @@ export function Sidebar() {
         )}
       </div>
 
-      <footer className="border-t border-line-strong/60 px-2.5 py-2">
+      <footer className="relative border-t border-line-strong/60 px-2.5 py-2">
+        <Mascot size={62} awake={sync.state === "syncing" || !!status.bad} className="pointer-events-none absolute right-4 bottom-full -mb-[5px]" />
         <button
           type="button"
           title={sync.message ?? (sync.last_synced ? `Last synced ${ago(sync.last_synced)}` : undefined)}
           onClick={() => show({ type: "settings", tab: "cloud" })}
           className={cx(
-            "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover",
+            "flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-hover",
             status.bad ? "text-danger" : "text-soft",
           )}
         >
@@ -322,7 +347,7 @@ export function Sidebar() {
             type="button"
             title={`Lock vault (${shortcut("L")})`}
             onClick={() => void api.lock()}
-            className="flex h-7 flex-1 items-center gap-2 rounded-md px-2 text-left hover:bg-hover"
+            className="flex h-[30px] flex-1 items-center gap-2.5 rounded-md px-2 text-left hover:bg-hover"
           >
             <Lock size={14} className="text-soft" /> Lock vault
           </button>

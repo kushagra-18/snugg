@@ -48,3 +48,27 @@ export function continueList(text: string, at: number): Edit | null {
 /** Whether a note uses enough markup to be nicer to read than to look at. */
 export const hasMarkup = (body: string) =>
   /^(#{1,6}\s|\s*([-*+]|\d+[.)])\s|>\s|```|\|.*\|)/m.test(body) || /\*\*\S|\]\(\S+\)|`[^`]+`/.test(body);
+
+export interface Sketch {
+  kind: "title" | "done" | "todo" | "point" | "text";
+  text: string;
+}
+/** The first few lines of a note as a reader would see them, for its thumbnail. */
+export function sketch(body: string, lines = 9): Sketch[] {
+  const out: Sketch[] = [];
+  for (const raw of body.split("\n")) {
+    if (out.length === lines) break;
+    const line = raw.replace(/^[>\s]+/, "");
+    if (!line || /^([-*_]\s*){3,}$|^[`~]{3}|^\|?[\s:|-]+\|?$/.test(line)) continue;
+    const task = /^(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.*)/.exec(line);
+    const title = /^#{1,6}\s+(.*)/.exec(line);
+    const point = /^[-*+]\s+(.*)/.exec(line);
+    const text = (task?.[2] ?? title?.[1] ?? point?.[1] ?? line)
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/(\*\*|__|\*|`|~~)(\S(?:.*?\S)?)\1/g, "$2")
+      .replace(/\s*\|\s*/g, "  ")
+      .trim();
+    if (text) out.push({ kind: task ? (task[1] === " " ? "todo" : "done") : title ? "title" : point ? "point" : "text", text });
+  }
+  return out;
+}

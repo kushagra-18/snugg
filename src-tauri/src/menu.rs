@@ -43,6 +43,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let view = SubmenuBuilder::new(app, "View")
         .item(&item("grid", "As Grid", "Cmd+1")?)
         .item(&item("list", "As List", "Cmd+2")?)
+        .item(&item("sidebar", "Sidebar", "Cmd+\\")?)
         .item(&item("info", "Info", "Cmd+I")?)
         .separator()
         .fullscreen()

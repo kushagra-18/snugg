@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Search forgives typing mistakes, missing accents and missing spaces, shows why
+  something matched, and can widen to the whole vault. Enter opens the first result.
+- A new look: a colour for every kind of thing, secrets as cards, notes that look
+  like notes, and a meadow behind the lock screen.
+- The sidebar can be hidden, and slides over the page in narrow windows. The window
+  can now be half as wide.
+- A bar with actions when several things are selected.
+- Text sizes that suit Windows and Linux, a window frame that follows the theme, and
+  support for Windows contrast themes.
+
 ## 0.2.0
 
 - Edits made on two devices at once are noticed, kept and yours to choose between.

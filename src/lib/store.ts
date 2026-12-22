@@ -62,6 +62,9 @@ interface State {
   revision: number;
   open: Open;
   inspector: boolean;
+  sidebar: boolean;
+  /** The sidebar, shown over the page in a window too narrow for both. */
+  drawer: boolean;
 
   sync: SyncStatus;
   dragging: boolean;
@@ -99,6 +102,7 @@ const vaultless = {
   importing: null,
   toasts: [],
   celebrate: false,
+  drawer: false,
 } satisfies Partial<State>;
 
 const remembered = (key: string, fallback: string) => localStorage.getItem(key) ?? fallback;
@@ -132,6 +136,7 @@ export const useStore = create<State>()(() => ({
   descending: true,
   layout: remembered("layout", "grid") === "list" ? "list" : "grid",
   inspector: remembered("inspector", "no") === "yes",
+  sidebar: remembered("sidebar-shown", "yes") === "yes",
   revision: 0,
   ...vaultless,
 }));
@@ -278,6 +283,7 @@ export function go(place: Partial<Place>) {
     open: null,
     kind: null,
     days: null,
+    drawer: false,
   });
   void refresh();
 }
@@ -292,6 +298,22 @@ export function setSearch(search: string) {
   set({ search });
   clearTimeout(typing);
   typing = setTimeout(() => void refresh(), 90);
+}
+
+/** The same words, but everywhere. */
+export function searchEverything() {
+  const { search } = get();
+  go({ view: "all" });
+  setSearch(search);
+}
+
+export async function openFirst() {
+  clearTimeout(typing);
+  await attempt(refresh());
+  const [first] = get().items;
+  if (!first) return;
+  select(first.id);
+  openItem(first);
 }
 
 export function setSort(sort: Sort) {
@@ -312,7 +334,15 @@ export function toggleInspector() {
   set({ inspector });
 }
 
-export const show = (open: Open) => set({ open });
+export const tooNarrow = "(max-width: 719px)";
+export function toggleSidebar() {
+  if (matchMedia(tooNarrow).matches) return set((s) => ({ drawer: !s.drawer }));
+  const sidebar = !get().sidebar;
+  localStorage.setItem("sidebar-shown", sidebar ? "yes" : "no");
+  set({ sidebar });
+}
+
+export const show = (open: Open) => set({ open, drawer: false });
 
 export function openItem(item: Item) {
   if (item.trashed_at) return;
@@ -442,6 +472,7 @@ const commands: Record<string, () => void> = {
   grid: () => setLayout("grid"),
   list: () => setLayout("list"),
   info: toggleInspector,
+  sidebar: toggleSidebar,
 };
 const worksOverSheets = ["settings", "lock"];
 

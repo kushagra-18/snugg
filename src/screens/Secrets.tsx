@@ -5,7 +5,7 @@ import { api, type Item, type Secret, type SecretField } from "../lib/api";
 import { expiry, secretTypes } from "../lib/format";
 import { attempt, refresh, show, toast, useStore } from "../lib/store";
 import { Button, cx, field as fieldLook, IconButton, Input, Sheet } from "../ui/controls";
-import { secretIcon } from "../ui/ItemArt";
+import { SecretArt } from "../ui/ItemArt";
 import { ConflictNotice } from "./Conflict";
 import { Generator } from "./Generator";
 import { Attachments, SecretRow, useDetail } from "./Inspector";
@@ -40,16 +40,13 @@ const short: Record<string, string> = { env: "Env", card: "Card", bank: "Bank", 
 export function SecretCard({ id }: { id: string }) {
   const detail = useDetail(id);
   if (!detail?.secret) return null;
-  const Icon = secretIcon(detail.secret.template);
   const filled = detail.secret.fields.map((field, index) => ({ field, index }));
   return (
     <Sheet title={detail.name} onClose={() => show(null)} width={380} bare>
       <div className="flex items-center gap-3 px-5 pt-5 pb-3">
-        <span className="grid size-9 place-items-center rounded-md bg-tint text-accent">
-          <Icon size={18} strokeWidth={1.8} />
-        </span>
+        <SecretArt template={detail.secret.template} size={40} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg leading-5 font-semibold">{detail.name}</p>
+          <p className="truncate font-display text-lg leading-5 font-semibold">{detail.name}</p>
           <p className="text-soft">
             {secretTypes[detail.secret.template] ?? "Secret"}
             {detail.expires && (
@@ -59,7 +56,7 @@ export function SecretCard({ id }: { id: string }) {
         </div>
       </div>
       <ConflictNotice item={detail} className="mx-5 mb-3" />
-      <div className="mx-5 divide-y divide-line overflow-y-auto border-y border-line">
+      <div className="mx-4 divide-y divide-line overflow-y-auto border-y border-line px-1">
         {filled.map(({ field, index }) => (
           <SecretRow key={index} id={id} index={index} field={field} />
         ))}
@@ -239,9 +236,8 @@ export function SecretEditor({ id }: { id: string | null }) {
       >
         <div className="min-h-0 space-y-3.5 overflow-y-auto px-5 pt-3 pb-1">
           {!id && (
-            <div role="radiogroup" aria-label="Kind" className="grid grid-cols-6 gap-1">
+            <div role="radiogroup" aria-label="Kind" className="grid grid-cols-6 gap-1 max-sm:grid-cols-4">
               {Object.keys(templates).map((template) => {
-                const Icon = secretIcon(template);
                 const on = template === secret.template;
                 return (
                   <button
@@ -255,7 +251,7 @@ export function SecretEditor({ id }: { id: string | null }) {
                       on ? "bg-tint font-medium" : "text-soft hover:bg-hover",
                     )}
                   >
-                    <Icon size={17} strokeWidth={1.8} className={on ? "text-accent" : undefined} />
+                    <SecretArt template={template} size={28} />
                     {short[template] ?? secretTypes[template]}
                   </button>
                 );

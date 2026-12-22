@@ -23,6 +23,17 @@ export interface Item {
   expires: string | null;
   /** Kept on this device even when other files stay in Drive. */
   pinned: boolean;
+  /** Set in search results. */
+  found?: Found;
+}
+/** Why something is in the results. */
+export interface Found {
+  /** Only matches if you allow for a typing mistake. */
+  close: boolean;
+  /** What to highlight in the name. */
+  hits: [number, number][];
+  /** The text around a match that isn't in the name. */
+  snippet: string | null;
 }
 export interface SecretField {
   label: string;

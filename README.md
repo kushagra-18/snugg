@@ -22,7 +22,7 @@ been tried yet. [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) has the details
 - Works fully offline. Google Drive is optional and can be added later.
 - Previews images, video, audio, PDFs and text without writing decrypted copies
   to disk.
-- Organises with collections, tags, favorites and search.
+- Organises with collections, tags, favorites and search that forgives typos.
 - Keeps earlier versions of notes and secrets, and asks you when two devices
   changed the same one.
 - Makes encrypted backups to any folder, and opens vaults from them.

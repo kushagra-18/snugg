@@ -1,6 +1,7 @@
 /** A pretend vault for working on the interface in a browser. Dev only. */
 import type { Backend, Events, Item, ItemDetail, Launch, Query, Secret, SyncStatus } from "./api";
 import { isPicture, isVideo } from "./format";
+import { match } from "./match";
 
 type Row = ItemDetail & { hue?: number };
 
@@ -142,8 +143,8 @@ const commands: Record<string, (a: any) => unknown> = {
     ],
     last_vault: "v",
     open: open ? "v" : null,
-    platform: "macos",
-    version: "0.1.0",
+    platform: parameters.get("platform") ?? "macos",
+    version: "0.2.0",
     repository: "https://github.com/example/snugg",
     updates: false,
     preferences,
@@ -182,23 +183,31 @@ const commands: Record<string, (a: any) => unknown> = {
     tags: [...new Set(rows.flatMap((r) => r.tags))].sort(),
   }),
   list_items: ({ query }: { query: Query }) => {
-    const words = (query.search ?? "").toLowerCase().split(/\s+/);
-    const found = rows.filter(
-      (r) =>
-        inView(r, query.view) &&
-        (!query.collection || r.collections.includes(query.collection)) &&
-        (!query.kind || (query.kind === "pdf" ? r.mime.endsWith("pdf") : r.mime.startsWith(`${query.kind}/`) || r.kind === query.kind)) &&
-        (!query.days || r.created_at > now - query.days * 24 * HOUR) &&
-        (!query.tag || r.tags.includes(query.tag)) &&
-        words.every((w) => `${r.name} ${r.tags} ${r.body ?? ""}`.toLowerCase().includes(w)),
-    );
+    const search = (query.search ?? "").trim();
+    const names = (r: Row) => collections.filter((c) => r.collections.includes(c.id)).map((c) => c.name).join(" ");
+    const visible = (r: Row) => r.secret?.fields.filter((f) => !f.concealed).map((f) => `${f.label} ${f.value}`).join(" ");
+    const found = rows
+      .filter(
+        (r) =>
+          inView(r, query.view) &&
+          (!query.collection || r.collections.includes(query.collection)) &&
+          (!query.kind || (query.kind === "pdf" ? r.mime.endsWith("pdf") : r.mime.startsWith(`${query.kind}/`) || r.kind === query.kind)) &&
+          (!query.days || r.created_at > now - query.days * 24 * HOUR) &&
+          (!query.tag || r.tags.includes(query.tag)),
+      )
+      .map((r) => ({ ...r, found: match(search, r.name, [r.body, r.note, r.tags.join(" "), names(r), visible(r)].filter(Boolean).join(" ")) ?? undefined }))
+      .filter((r) => r.found);
     const key = (r: Row) =>
       ({ name: r.name.toLowerCase(), size: r.size, kind: r.mime, modified: r.modified_at })[
         query.sort as string
       ] ?? r.created_at;
     found.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
     if (query.descending) found.reverse();
-    return found.map((r) => ({ ...r }));
+    if (!search) return found.map(({ found: _, ...r }) => r);
+    const exact = found.some((r) => !r.found!.close);
+    return found
+      .filter((r) => !exact || r.found!.edits < 2)
+      .sort((a, b) => b.found!.rank - a.found!.rank || a.found!.edits - b.found!.edits);
   },
   item: ({ id }) => {
     const r = structuredClone(find(id));

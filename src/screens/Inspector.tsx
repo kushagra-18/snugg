@@ -115,7 +115,7 @@ function Tags({ item }: { item: ItemDetail }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {item.tags.map((tag) => (
-        <span key={tag} className="flex h-[22px] items-center gap-0.5 rounded-sm bg-tint pr-0.5 pl-1.5 text-sm">
+        <span key={tag} className="flex h-[22px] items-center gap-0.5 rounded-full bg-tint pr-1 pl-2.5 text-sm">
           {tag}
           <button
             type="button"
@@ -169,7 +169,7 @@ function NameBox({ item }: { item: ItemDetail }) {
         if (e.key === "Enter") e.currentTarget.blur();
         if (e.key === "Escape") setName(item.name);
       }}
-      className="field-sizing-content max-h-24 w-full resize-none rounded-sm bg-transparent px-1 py-0.5 text-center text-lg font-semibold outline-none hover:bg-hover focus:bg-raised focus:shadow-[0_0_0_1px_var(--accent)]"
+      className="field-sizing-content max-h-24 w-full resize-none rounded-sm bg-transparent px-1 py-0.5 text-center font-display text-lg font-semibold outline-none hover:bg-hover focus:bg-raised focus:shadow-[0_0_0_1px_var(--accent)]"
     />
   );
 }
@@ -213,7 +213,7 @@ function Details({ item }: { item: ItemDetail }) {
             onClick={() => void favorite([item])}
             className="size-6!"
           >
-            <Heart size={14} fill={item.favorite ? "currentColor" : "none"} className={item.favorite ? "text-danger" : ""} />
+            <Heart size={14} fill={item.favorite ? "currentColor" : "none"} className={item.favorite ? "text-rose" : ""} />
           </IconButton>
         </div>
       </div>
@@ -307,7 +307,7 @@ export function Inspector() {
   const items = selectedItems(store);
   const detail = useDetail(items.length === 1 ? items[0]!.id : null);
   return (
-    <aside aria-label="Info" className="w-[264px] shrink-0 overflow-y-auto border-l border-line pt-3 pb-6">
+    <aside aria-label="Info" className="w-[276px] shrink-0 overflow-y-auto border-l border-line bg-bg pt-3 pb-6 @max-2xl:absolute @max-2xl:inset-y-0 @max-2xl:right-0 @max-2xl:z-30 @max-2xl:shadow-lift">
       {items.length > 1 ? (
         <Several items={items} />
       ) : detail ? (

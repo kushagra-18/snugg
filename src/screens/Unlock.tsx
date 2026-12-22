@@ -56,11 +56,15 @@ export function Unlock() {
   }
 
   return (
-    <Page width={264}>
-      <div className="mb-6 text-center">
+    <Page
+      width={264}
+      top={
         <div key={startled} className={startled ? "mascot-startled" : undefined}>
-          <Mascot size={150} awake={awake} className="mx-auto" />
+          <Mascot size={170} awake={awake} />
         </div>
+      }
+    >
+      <div className="mb-5 text-center">
         <Menu
           width={200}
           entries={[
@@ -75,7 +79,7 @@ export function Unlock() {
         >
           <button
             type="button"
-            className="mt-4 inline-flex max-w-full items-center gap-1 rounded-md py-0.5 pr-1.5 pl-3 text-lg font-semibold hover:bg-hover"
+            className="inline-flex max-w-full items-center gap-1 rounded-md py-0.5 pr-1.5 pl-3 font-display text-xl font-semibold hover:bg-hover"
           >
             <span className="truncate">{vault.name}</span>
             <ChevronDown size={14} className="mt-0.5 shrink-0 text-faint" />

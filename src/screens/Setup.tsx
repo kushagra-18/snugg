@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Cloud, Copy, HardDrive, KeyRound } from "lucide-react
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Mascot } from "../brand/Mascot";
+import { Scene } from "../brand/Scene";
 import { Wordmark } from "../brand/Wordmark";
 import { api, backend, type Credential, failure, type FoundVault, type Progress } from "../lib/api";
 import { day } from "../lib/format";
@@ -13,22 +14,27 @@ export function Page({
   children,
   onBack,
   width = 340,
+  top,
 }: {
+  /** Sits on the card's upper edge. */
+  top?: ReactNode;
   children: ReactNode;
   onBack?: () => void;
   width?: number;
 }) {
   return (
     <main className="relative h-full overflow-y-auto">
+      <Scene />
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-12" />
       {onBack && (
-        <IconButton label="Back" onClick={onBack} className="absolute top-14 left-5">
+        <IconButton label="Back" onClick={onBack} className="absolute! top-14 left-5 z-10 bg-bg/70 hover:bg-bg!">
           <ArrowLeft size={16} />
         </IconButton>
       )}
-      <div className="grid min-h-full place-items-center px-8 py-16">
-        <div className="appear w-full" style={{ maxWidth: width }}>
-          {children}
+      <div className="relative grid min-h-full place-items-center px-6 py-14">
+        <div className="appear w-full" style={{ maxWidth: width + 64 }}>
+          {top && <div className="relative z-10 -mb-[13px] flex justify-center">{top}</div>}
+          <div className="rounded-xl bg-bg px-8 py-7 shadow-lift">{children}</div>
         </div>
       </div>
     </main>
@@ -628,10 +634,10 @@ export function Welcome({ onCancel }: { onCancel?: () => void }) {
   if (path === "create") return <Create onBack={() => setPath("start")} />;
   if (path === "open") return <OpenExisting onBack={() => setPath("start")} />;
   return (
-    <Page width={300} onBack={onCancel}>
+    <Page width={300} onBack={onCancel} top={<Mascot size={190} />}>
       <div className="text-center">
-        <Mascot size={190} className="mx-auto" />
-        <h1 className="mt-6 text-xl font-semibold tracking-[-0.01em]">Your private things, kept safe</h1>
+        <Wordmark height={20} className="mx-auto mt-1 text-accent" />
+        <h1 className="mt-5 text-xl font-semibold tracking-[-0.01em]">Your private things, kept safe</h1>
         <p className="mt-1.5 text-balance text-soft">Files, photos, notes and passwords that only you can open.</p>
         <div className="mt-7 space-y-2">
           <Button look="primary" large className="w-full" onClick={() => setPath("create")}>
@@ -644,7 +650,6 @@ export function Welcome({ onCancel }: { onCancel?: () => void }) {
         <Button look="quiet" className="mt-3" onClick={() => run("tour")}>
           See how it works
         </Button>
-        <Wordmark height={17} className="mx-auto mt-10 text-faint" />
       </div>
     </Page>
   );

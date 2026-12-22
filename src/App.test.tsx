@@ -81,6 +81,46 @@ test("places, filters and search each narrow the list", async () => {
   await item("Travel card");
 });
 
+test("a mistyped search still finds it, marks it, and Enter opens it", async () => {
+  await open();
+  const box = screen.getByLabelText("Search");
+  type(box, "packng lsit");
+  await screen.findByText("Close matches");
+  const found = screen.getAllByRole("option");
+  expect(found.map((o) => o.getAttribute("aria-label"))).toEqual(["Packing list"]);
+  expect([...found[0]!.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["Packing", "list"]);
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(((await screen.findByLabelText("Title")) as HTMLInputElement).value).toBe("Packing list");
+});
+
+test("a search that finds nothing here can look everywhere", async () => {
+  await open();
+  fireEvent.click(await button(/^Secrets/));
+  await item("Travel card");
+  type(screen.getByLabelText("Search"), "passport");
+  fireEvent.click(await button("Search everything"));
+  await waitFor(() => expect(screen.getByRole("option", { name: "Passport scan.pdf" })).toBeTruthy());
+  expect((screen.getByLabelText("Search") as HTMLInputElement).value).toBe("passport");
+});
+
+test("the sidebar hides and comes back", async () => {
+  await open();
+  fireEvent.click(await button("Hide sidebar"));
+  expect(screen.queryByRole("navigation", { name: "Vault" })).toBeNull();
+  press("\\", { ctrlKey: true });
+  await screen.findByRole("navigation", { name: "Vault" });
+});
+
+test("several things at once can go to the Trash from the bar", async () => {
+  await open();
+  fireEvent.mouseDown(screen.getByRole("option", { name: "Gift ideas" }));
+  expect(screen.queryByRole("toolbar")).toBeNull();
+  fireEvent.mouseDown(screen.getByRole("option", { name: "Blossom.png" }), { ctrlKey: true });
+  fireEvent.click(within(screen.getByRole("toolbar")).getByRole("button", { name: "Move to Trash" }));
+  await waitFor(() => expect((calls("trash_items")[0]?.ids as string[]).length).toBe(2));
+  await waitFor(() => expect(screen.queryByRole("option", { name: "Gift ideas" })).toBeNull());
+});
+
 test("the import shortcut and button both add files", async () => {
   await open();
   press("o", { metaKey: true });

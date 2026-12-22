@@ -13,8 +13,8 @@ export const cx = (...names: (string | false | null | undefined)[]) =>
 
 const looks = {
   primary:
-    "bg-accent text-on-accent font-medium hover:brightness-[1.07] active:brightness-95 shadow-[0_1px_1px_#0000001a]",
-  plain: "bg-raised border border-line-strong hover:bg-hover active:bg-tint",
+    "bg-accent text-on-accent font-medium hover:brightness-[1.09] active:brightness-95 shadow-[0_1px_2px_#00000029,inset_0_1px_0_#ffffff24]",
+  plain: "bg-raised border border-line-strong shadow-[0_1px_1px_#0000000a] hover:border-accent/50 hover:bg-tint/50 active:bg-tint",
   quiet: "text-soft hover:text-ink hover:bg-hover active:bg-tint",
   danger: "bg-danger text-on-accent font-medium hover:brightness-[1.07] active:brightness-95",
 };
@@ -39,7 +39,7 @@ export function Button({
       className={cx(
         "relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md whitespace-nowrap transition-[background,filter,color] duration-100",
         "disabled:opacity-45 disabled:pointer-events-none",
-        large ? "h-9 px-4" : "h-7 px-3",
+        large ? "h-10 px-4 font-medium" : "h-[30px] px-3",
         looks[look],
         className,
       )}
@@ -66,7 +66,7 @@ export function IconButton({
       aria-pressed={active}
       title={hint ? `${label} (${hint})` : label}
       className={cx(
-        "grid size-7 shrink-0 place-items-center rounded-md transition-colors duration-100 disabled:opacity-40",
+        "grid size-[30px] shrink-0 place-items-center rounded-md transition-colors duration-100 disabled:opacity-40",
         active ? "bg-tint text-ink" : "text-soft hover:bg-hover hover:text-ink",
         className,
       )}
@@ -143,9 +143,9 @@ export function Toggle(props: ComponentProps<typeof Switch.Root>) {
   );
 }
 
-const panel = "fade z-50 min-w-44 rounded-lg border border-line bg-raised p-1 shadow-lift";
+const panel = "fade z-50 min-w-44 rounded-lg border border-line bg-raised p-1.5 shadow-lift";
 const line =
-  "flex h-7 items-center gap-2 rounded-sm px-2 outline-none data-[highlighted]:bg-tint data-[disabled]:opacity-40";
+  "flex h-[30px] items-center gap-2 rounded-sm px-2 outline-none data-[highlighted]:bg-tint data-[disabled]:opacity-40";
 
 export function Choice<T extends string>({
   value,
@@ -312,14 +312,14 @@ export function Sheet({
         <Dialog.Content
           aria-describedby={undefined}
           style={{ width }}
-          className="appear fixed inset-0 z-40 m-auto flex h-fit max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)] flex-col overflow-hidden rounded-lg border border-line bg-bg shadow-lift outline-none"
+          className="appear fixed inset-0 z-40 m-auto flex h-fit max-h-[calc(100vh-32px)] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-xl border border-line bg-bg shadow-lift outline-none"
         >
           {bare ? (
             <Dialog.Title className="sr-only">{title}</Dialog.Title>
           ) : (
             <header className="flex items-start gap-3 px-5 pt-4 pb-1">
               <div className="min-w-0 flex-1">
-                <Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>
+                <Dialog.Title className="text-lg leading-5 font-semibold">{title}</Dialog.Title>
                 {description && <p className="mt-1 text-soft">{description}</p>}
               </div>
               <IconButton label="Close" onClick={onClose} className="-mt-0.5 -mr-2">

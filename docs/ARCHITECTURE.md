@@ -22,6 +22,7 @@ crates/snugg-core/    everything else, with no dependency on Tauri
   drive.rs, oauth.rs  the Google Drive remote and sign-in
   library.rs          vaults on this device, and preferences
   recovery.rs         reading a vault without the app
+  search.rs           typo-tolerant matching, ranking and highlights
 crates/snugg-cli/     the recovery tool
 ```
 

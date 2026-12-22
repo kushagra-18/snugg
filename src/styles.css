@@ -4,23 +4,23 @@
 /* Raw values live here and nowhere else. */
 :root {
   color-scheme: light;
-  --bg: #faf9f6;
-  --side: #eeeae3;
-  --raised: #fffdf9;
-  --line: #e5ded4;
-  --line-strong: #d5ccbf;
-  --ink: #403830;
-  --ink-soft: #6f665b;
-  --ink-faint: #a59c90;
-  --accent: #8a6646;
+  --bg: #fffdf8;
+  --side: #f3ecdf;
+  --raised: #ffffff;
+  --line: #ece4d6;
+  --line-strong: #dacfbd;
+  --ink: #33291f;
+  --ink-soft: #6c6053;
+  --ink-faint: #8d8172;
+  --accent: #8c5b32;
   --on-accent: #fffdf9;
-  --tint: #ebe1d4;
-  --hover: #4038300d;
-  --sage: #5c7758;
-  --danger: #a5493d;
-  --veil: #40383047;
-  --lift: 0 1px 1px #4038300a, 0 8px 28px #40383024;
-  --sheet: #fffefb;
+  --tint: #f5e6cf;
+  --hover: #4a33190f;
+  --sage: #55744c;
+  --danger: #a8473b;
+  --veil: #33281f59;
+  --lift: 0 1px 2px #33291f14, 0 12px 36px #33291f2b;
+  --sheet: #ffffff;
   --bezel: #403830;
   --nib-shadow: #4038300f;
   --nib-fur: #b98f68;
@@ -31,27 +31,45 @@
   --nib-blush: #e0a48c;
   --nib-ink: #4a382b;
   --nib-nose: #b4695c;
+  --on-accent: #fffdf9;
+  --sky: #3f7490;
+  --moss: #587a4c;
+  --clay: #b0573f;
+  --sand: #a87420;
+  --plum: #86597c;
+  --rose: #b8505a;
+  --sky-top: #b4d0d3;
+  --sky-low: #f3e6c8;
+  --orb: #fff1cc;
+  --cloud: #fffaf0;
+  --hill-1: #bccb9d;
+  --hill-2: #94b07f;
+  --hill-3: #6b8f61;
+  --tree: #5f8557;
+  --size-sm: 12px;
+  --size-base: 13px;
+  --size-lg: 15px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #211f1c;
-  --side: #292622;
-  --raised: #302d28;
-  --line: #3d3832;
-  --line-strong: #524b43;
-  --ink: #f0ebe4;
-  --ink-soft: #a9a196;
-  --ink-faint: #787067;
-  --accent: #c3a17d;
-  --on-accent: #261f18;
-  --tint: #453b30;
-  --hover: #f0ebe40f;
-  --sage: #9bb297;
-  --danger: #dc8b7f;
-  --veil: #0000007a;
+  --bg: #221e1a;
+  --side: #191613;
+  --raised: #2f2a24;
+  --line: #38322b;
+  --line-strong: #50473d;
+  --ink: #f3ece1;
+  --ink-soft: #b3a898;
+  --ink-faint: #8c8172;
+  --accent: #dba66f;
+  --on-accent: #2a1c0f;
+  --tint: #4a3a29;
+  --hover: #f3ece112;
+  --sage: #a0bd93;
+  --danger: #e58f80;
+  --veil: #0c0a08a6;
   --lift: 0 1px 1px #0003, 0 10px 32px #00000066;
-  --sheet: #3a3630;
+  --sheet: #39332c;
   --bezel: #6b6359;
   --nib-shadow: #00000033;
   --nib-fur: #a98058;
@@ -60,6 +78,27 @@
   --nib-ear: #cf9f88;
   --nib-cream: #ecdcc8;
   --nib-blush: #cc8c74;
+  --sky: #86b6cd;
+  --moss: #a0bd8f;
+  --clay: #df9079;
+  --sand: #dcb264;
+  --plum: #c79dbd;
+  --rose: #e08f95;
+  --sky-top: #1b2530;
+  --sky-low: #34404a;
+  --orb: #f4e7c6;
+  --cloud: #46535e;
+  --hill-1: #33463d;
+  --hill-2: #293a31;
+  --hill-3: #1e2c25;
+  --tree: #22322a;
+}
+
+/* Windows and Linux text is a size larger than the Mac's. */
+:root:not([data-platform="macos"]) {
+  --size-sm: 12.5px;
+  --size-base: 14px;
+  --size-lg: 16px;
 }
 
 /* Other accents. Each keeps at least 4.5:1 against the text drawn on it. */
@@ -88,26 +127,34 @@
   --color-danger: var(--danger);
   --color-veil: var(--veil);
   --color-sheet: var(--sheet);
+  --color-sky: var(--sky);
+  --color-moss: var(--moss);
+  --color-clay: var(--clay);
+  --color-sand: var(--sand);
+  --color-plum: var(--plum);
+  --color-rose: var(--rose);
   --color-transparent: transparent;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Cantarell",
     "Noto Sans", "Ubuntu", system-ui, sans-serif;
+  --font-display: "Gabarito Variable", var(--font-sans);
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
 
   --text-xs: 11px;
   --text-xs--line-height: 15px;
-  --text-sm: 12px;
+  --text-sm: var(--size-sm);
   --text-sm--line-height: 16px;
-  --text-base: 13px;
+  --text-base: var(--size-base);
   --text-base--line-height: 18px;
-  --text-lg: 15px;
+  --text-lg: var(--size-lg);
   --text-lg--line-height: 21px;
-  --text-xl: 21px;
-  --text-xl--line-height: 27px;
+  --text-xl: 23px;
+  --text-xl--line-height: 28px;
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
   --shadow-lift: var(--lift);
 }
 
@@ -120,7 +167,7 @@
   body {
     background: var(--bg);
     color: var(--ink);
-    font: 13px/18px var(--font-sans);
+    font: var(--size-base) / 18px var(--font-sans);
     -webkit-font-smoothing: antialiased;
     overflow: hidden;
     cursor: default;
@@ -144,6 +191,16 @@
   ::placeholder {
     color: var(--ink-faint);
     opacity: 1;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
+  mark {
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--sand) 34%, transparent);
+    color: inherit;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--sand) 34%, transparent);
   }
   ::selection {
     background: color-mix(in srgb, var(--accent) 28%, transparent);
@@ -200,6 +257,33 @@
   }
 }
 
+.scene {
+  background: linear-gradient(var(--sky-top), var(--sky-low) 78%);
+}
+.scene-orb {
+  fill: var(--orb);
+}
+:root:not([data-theme="dark"]) .scene-stars {
+  display: none;
+}
+.scene-clouds {
+  animation: drift 60s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: translateX(70px);
+  }
+}
+.slide-in {
+  animation: slide-in 0.18s ease-out;
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+
 .appear {
   animation: appear 0.16s ease-out;
 }
@@ -215,6 +299,16 @@
 @keyframes fade {
   from {
     opacity: 0;
+  }
+}
+
+/* Windows contrast themes drop backgrounds, so selection needs an outline. */
+@media (forced-colors: active) {
+  [aria-selected="true"],
+  [aria-current="page"],
+  [aria-checked="true"],
+  [aria-pressed="true"] {
+    outline: 2px solid Highlight;
   }
 }
 

@@ -508,21 +508,21 @@ function About() {
 }
 
 const tabs = [
-  ["general", "General", SlidersHorizontal, General],
-  ["security", "Security", Shield, Security],
-  ["storage", "Storage", HardDrive, StoragePanel],
-  ["cloud", "Cloud", CloudIcon, Cloud],
-  ["about", "About", Info, About],
+  ["general", "General", SlidersHorizontal, General, "text-accent"],
+  ["security", "Security", Shield, Security, "text-moss"],
+  ["storage", "Storage", HardDrive, StoragePanel, "text-sand"],
+  ["cloud", "Cloud", CloudIcon, Cloud, "text-sky"],
+  ["about", "About", Info, About, "text-plum"],
 ] as const;
 
 export function Settings({ tab }: { tab: string }) {
   const Panel = tabs.find(([id]) => id === tab)?.[3] ?? General;
   return (
-    <Sheet title="Settings" onClose={() => show(null)} width={620} bare>
-      <div className="flex h-[470px]">
-        <div role="tablist" aria-orientation="vertical" className="w-40 shrink-0 space-y-px bg-side p-2.5">
-          <p className="px-2 pt-1 pb-2 text-lg font-semibold">Settings</p>
-          {tabs.map(([id, label, Icon]) => (
+    <Sheet title="Settings" onClose={() => show(null)} width={680} bare>
+      <div className="flex h-[min(520px,calc(100vh-32px))]">
+        <div role="tablist" aria-orientation="vertical" className="w-44 shrink-0 space-y-0.5 bg-side p-2.5 max-sm:w-[54px]">
+          <p className="px-2 pt-1.5 pb-2.5 font-display text-lg font-semibold max-sm:invisible">Settings</p>
+          {tabs.map(([id, label, Icon, , tone]) => (
             <button
               key={id}
               type="button"
@@ -530,17 +530,18 @@ export function Settings({ tab }: { tab: string }) {
               aria-selected={id === tab}
               onClick={() => show({ type: "settings", tab: id })}
               className={cx(
-                "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left",
-                id === tab ? "bg-ink/10 font-medium" : "hover:bg-hover",
+                "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left",
+                id === tab ? "bg-raised font-medium shadow-[0_1px_2px_#00000014,0_0_0_1px_var(--line)]" : "hover:bg-hover",
               )}
             >
-              <Icon size={15} className={id === tab ? "text-accent" : "text-soft"} />
-              {label}
+              <Icon size={16} className={cx("shrink-0", tone)} />
+              <span className="max-sm:sr-only">{label}</span>
             </button>
           ))}
         </div>
         <div role="tabpanel" className="flex min-w-0 flex-1 flex-col">
-          <div className={cx("min-h-0 flex-1 overflow-y-auto px-6 pt-3", tab !== "about" && "divide-y divide-line")}>
+          <h2 className="px-6 pt-4 pb-1 text-xl font-semibold max-sm:px-4">{tabs.find(([id]) => id === tab)?.[1]}</h2>
+          <div className={cx("min-h-0 flex-1 overflow-y-auto px-6 max-sm:px-4", tab !== "about" && "divide-y divide-line")}>
             <Panel />
           </div>
           <footer className="flex justify-end px-5 py-3">

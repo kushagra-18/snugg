@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { expiry } from "./format";
-import { continueList, hasMarkup, switchTask, toggleTask } from "./markdown";
+import { continueList, hasMarkup, switchTask, toggleTask, sketch } from "./markdown";
 
 test("ticking a box changes that box and nothing else", () => {
   const note = "- [ ] one\n```\n- [ ] code\n```\n  1. [x] two\n> - [ ] three";
@@ -38,4 +38,16 @@ test("expiry counts whole days", () => {
   expect(expiry("2026-01-10", now).text).toBe("Expires today");
   expect(expiry("2026-01-09", now)).toEqual({ text: "Expired yesterday", soon: true });
   expect(expiry("2027-01-09", now).soon).toBe(false);
+});
+
+test("a thumbnail shows a note the way it reads", () => {
+  expect(sketch("## Before *we* go\n\n- [x] Book\n- [ ] Water **plants**\n- milk\n---\n> Boat at `7`\n| Day | Sky |\n| --- | --- |\n[ferry](https://a.b)")).toEqual([
+    { kind: "title", text: "Before we go" },
+    { kind: "done", text: "Book" },
+    { kind: "todo", text: "Water plants" },
+    { kind: "point", text: "milk" },
+    { kind: "text", text: "Boat at 7" },
+    { kind: "text", text: "Day  Sky" },
+    { kind: "text", text: "ferry" },
+  ]);
 });
