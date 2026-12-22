@@ -1,3 +1,4 @@
+import { DriveMark } from "../src/brand/DriveLogo";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Mascot } from "../src/brand/Mascot";
@@ -35,7 +36,7 @@ const Screen = ({ busy, children }: { busy: boolean; children: ReactNode }) => (
     <rect x="-157" y="-99" width="314" height="194" rx="6" fill="#fffdf8" />
     <path d="M-157-93a6 6 0 0 1 6-6h66v194h-66a6 6 0 0 1-6-6Z" fill="#f3ecdf" />
     <rect x="-151" y="-88" width="60" height="25" rx="6" fill="#fff" stroke={busy ? "#3f7490" : "#dacfbd"} strokeWidth="1.300" />
-    <path d="M-143-70.500a4.700 4.700 0 0 1-.4-9.400 6.600 6.600 0 0 1 12.500-1.500 5.300 5.300 0 0 1 5.300 10.900Z" fill="#3f7490" />
+    <g transform="translate(-146 -83.500) scale(.185)"><DriveMark /></g>
     {busy ? (
       <circle cx="-104" cy="-75.500" r="5" fill="none" stroke="#3f7490" strokeWidth="2.200" strokeLinecap="round" strokeDasharray="21 11" className="spin" />
     ) : (
@@ -154,7 +155,8 @@ function Scene({ sent, t, shape }: { sent: Sent[]; t: number; shape: keyof typeo
         <clipPath id="cloud"><path d="M-72 46a38 38 0 0 1-6-75 54 54 0 0 1 103-13 44 44 0 0 1 49 88Z" /></clipPath>
         <path d="M-130 24c60 16 170 14 260-12v50h-260Z" fill="#b7d0d4" clipPath="url(#cloud)" />
         <g transform="translate(-86 -159)"><Mascot size={112} awake={awake} /></g>
-        <text y="14" textAnchor="middle" fontSize="19" fontWeight="600" fontFamily="var(--display)" fill="#2d4a52">Google Drive</text>
+        <g transform="translate(-19 -40) scale(.44)"><DriveMark /></g>
+        <text y="22" textAnchor="middle" fontSize="17" fontWeight="600" fontFamily="var(--display)" fill="#2d4a52">Google Drive</text>
       </g>
     </svg>
   );
