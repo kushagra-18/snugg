@@ -13,9 +13,10 @@
 into `site/public/downloads` and describes them in `site/downloads.json`. Commit
 the second; Git ignores the first. It needs the `gh` command, signed in.
 
-`pnpm site:deploy` puts the page on Cloudflare as a Worker called `snugg`, and needs
-the `cf` command, signed in. The public page links to the installers on GitHub, so
-publish the release first.
+Every push to `main` puts the page on Cloudflare at snugg.site, once the interface
+tests pass. `pnpm site:deploy` does the same by hand, and needs the `cf` command,
+signed in. The public page links to the installers on GitHub, so publish a release
+before pushing its `site/downloads.json`.
 
 ## Repository secrets
 
@@ -23,6 +24,7 @@ All optional. Never commit any of them.
 
 | Secret | Effect |
 | --- | --- |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Pushes to `main` update the landing page |
 | `SNUGG_GOOGLE_CLIENT_ID`, `SNUGG_GOOGLE_CLIENT_SECRET` | People can connect Drive without making their own client |
 | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | With the variable `SNUGG_UPDATE_KEY`, turns on signed updates |
 | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Signs and notarises macOS builds |
