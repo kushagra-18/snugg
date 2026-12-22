@@ -1,4 +1,5 @@
 /** A pretend vault for working on the interface in a browser. Dev only. */
+import { version } from "../../package.json";
 import type { Backend, Events, Item, ItemDetail, Launch, Query, Secret, SyncStatus } from "./api";
 import { isPicture, isVideo } from "./format";
 import { match } from "./match";
@@ -144,7 +145,7 @@ const commands: Record<string, (a: any) => unknown> = {
     last_vault: "v",
     open: open ? "v" : null,
     platform: parameters.get("platform") ?? "macos",
-    version: "0.2.0",
+    version,
     repository: "https://github.com/example/snugg",
     updates: false,
     preferences,

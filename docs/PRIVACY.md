@@ -1,5 +1,8 @@
 # Privacy
 
+The policy itself is at <https://snugg.site/privacy>, from `site/privacy.html`. These
+are the technical notes behind it, so change both together.
+
 The people who make Snugg receive nothing from it. There is no Snugg server, no
 account, no analytics and no crash reporting.
 

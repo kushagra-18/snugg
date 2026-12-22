@@ -1,0 +1,248 @@
+@import "../src/styles.css";
+@import "@fontsource-variable/gabarito";
+@import "@fontsource-variable/hanken-grotesk";
+@import "./site.css";
+
+/* Privacy, terms, security and help: a sheet of paper on the same hill. */
+.written {
+  --link: #8a4f22;
+  background: #567550;
+}
+.sky {
+  position: relative;
+  overflow: clip;
+  padding: 150px 0 210px;
+  background: linear-gradient(var(--sky), #d5dcc9 260px, var(--dusk) 470px);
+}
+.sky .view {
+  inset: auto 0 -2px;
+  height: 440px;
+}
+.sky .view::after {
+  display: none;
+}
+.sky .branch {
+  top: -40px;
+  width: min(560px, 44vw);
+}
+.sky .wide {
+  position: relative;
+  max-width: 1040px;
+}
+.sky h1 {
+  font-size: clamp(44px, 6vw, 74px);
+}
+.sky p {
+  max-width: 400px;
+  margin-top: 18px;
+  font-size: 20px;
+}
+.sheet {
+  position: relative;
+  max-width: 1040px;
+  margin-top: -130px;
+  padding: 60px 64px 72px;
+  border-radius: 28px;
+  background: #fffdf8;
+  box-shadow: 0 22px 60px #1d2a1c4d;
+}
+main:has(.sheet) {
+  overflow: visible;
+}
+#nib {
+  position: absolute;
+  right: 64px;
+  bottom: calc(100% - 12px);
+  height: 136px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 64px;
+}
+.toc ol {
+  position: sticky;
+  top: 104px;
+  display: grid;
+  gap: 2px;
+  margin-left: -12px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.toc a {
+  display: block;
+  padding: 6px 12px;
+  border-radius: 9px;
+  color: #6b5a48;
+  font-weight: 500;
+}
+.toc a:hover {
+  background: #f5ead6;
+  color: #33291f;
+}
+.prose h2 {
+  margin: 58px 0 14px;
+  scroll-margin-top: 100px;
+  font-size: 31px;
+  line-height: 1.12;
+}
+.prose h3 {
+  margin: 30px 0 6px;
+  scroll-margin-top: 100px;
+  font-size: 21px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.prose h2 + h3 {
+  margin-top: 20px;
+}
+.prose p,
+.prose ul,
+.prose ol {
+  max-width: 66ch;
+  margin-top: 12px;
+}
+.prose h3 + p {
+  margin-top: 0;
+}
+.prose ul,
+.prose ol {
+  display: grid;
+  gap: 9px;
+  padding-left: 22px;
+}
+.prose ul {
+  list-style: disc;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li::marker {
+  color: #b98f58;
+  font-weight: 600;
+}
+.prose a,
+.foot-end a {
+  color: var(--link);
+  font-weight: 600;
+}
+.prose a:hover {
+  color: #33291f;
+}
+.prose b {
+  font-weight: 650;
+}
+.prose code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #f5ead6;
+  font: 0.86em ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.prose .date {
+  margin-top: 0;
+  color: #76654f;
+  font-size: 16px;
+}
+.short {
+  margin-top: 18px;
+  padding: 26px 30px 28px;
+  border-radius: 20px;
+  background: #fbeecb;
+}
+.short h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.prose table {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: collapse;
+  font-size: 16.5px;
+  line-height: 1.42;
+}
+.prose th {
+  padding: 0 18px 10px 0;
+  color: #76654f;
+  font-weight: 600;
+  text-align: left;
+}
+.prose td {
+  padding: 13px 18px 13px 0;
+  border-top: 1px solid #ece0c8;
+  vertical-align: top;
+}
+.prose td:first-child {
+  font-weight: 600;
+}
+.earth {
+  margin-top: 90px;
+  overflow: hidden;
+  background: var(--bark);
+  color: #eddfcb;
+}
+.lost-page .sky {
+  min-height: 78vh;
+  padding-bottom: 330px;
+}
+.lost-page #nib {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  margin: 40px 0 0 -14px;
+}
+.lost-page .actions {
+  margin-top: 28px;
+}
+.lost-page .earth {
+  margin-top: 0;
+}
+
+@media (max-width: 860px) {
+  .sky {
+    padding: 118px 0 190px;
+  }
+  .sky .branch {
+    top: -10px;
+    right: -130px;
+    width: 330px;
+  }
+  .sheet {
+    width: calc(100% - 24px);
+    margin-top: -100px;
+    padding: 34px 22px 44px;
+    border-radius: 22px;
+  }
+  #nib {
+    right: 18px;
+    height: 108px;
+  }
+  #nib svg {
+    width: 135px;
+    height: 108px;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .toc {
+    display: none;
+  }
+  .short {
+    padding: 22px 20px 24px;
+  }
+  .prose thead {
+    display: none;
+  }
+  .prose tr {
+    display: block;
+    padding: 14px 0;
+    border-top: 1px solid #ece0c8;
+  }
+  .prose td,
+  .prose td:first-child {
+    display: block;
+    padding: 0 0 3px;
+    border: 0;
+  }
+}

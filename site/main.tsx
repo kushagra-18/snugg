@@ -11,6 +11,7 @@ import { Wordmark } from "../src/brand/Wordmark";
 import { chapters, Film, LENGTH } from "../src/screens/Film";
 import { Burrow } from "./Burrow";
 import { Downloads, HeroDownload } from "./Downloads";
+import { Footer } from "./Footer";
 import { still, useScroll, useSeen } from "./hooks";
 import { Nib } from "./Nib";
 import { Ground, Hazel, Meadow, Nest, Thicket, Wall } from "./scenery";
@@ -160,6 +161,10 @@ function Get() {
 }
 
 function Page() {
+  // Links from the other pages arrive before there's anything to scroll to.
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+  }, []);
   return (
     <>
       <Nav />
@@ -193,10 +198,7 @@ function Page() {
               <Get />
             </Burrow>
           </div>
-          <footer className="wide">
-            <Wordmark height={22} />
-            <span>GPL-3.0. No account, no tracking, no server of ours.</span>
-          </footer>
+          <Footer />
         </div>
       </main>
     </>

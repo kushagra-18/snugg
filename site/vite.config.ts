@@ -5,8 +5,11 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 import downloads from "./downloads.json" with { type: "json" };
+import { written } from "./written";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+const pages = ["index", "demo", "privacy", "terms", "security", "help", "404"];
 
 const repository = "https://github.com/kushagra-18/snugg";
 // The public page hands out GitHub's copies of the installers instead of its own.
@@ -19,7 +22,7 @@ export default defineConfig(({ command, mode }) => ({
   root: here("."),
   // Online: the share image and the files search engines read. Here: the installers.
   publicDir: here(mode === "online" ? "static" : "public"),
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), written()],
   clearScreen: false,
   server: { port: 7777, strictPort: true, host: "localhost", fs: { allow: [here("..")] } },
   preview: { port: 7777, strictPort: true, host: "localhost" },
@@ -33,6 +36,6 @@ export default defineConfig(({ command, mode }) => ({
     outDir: here("../dist-site"),
     emptyOutDir: true,
     chunkSizeWarningLimit: 800,
-    rolldownOptions: { input: [here("index.html"), here("demo.html")] },
+    rolldownOptions: { input: pages.map((page) => here(`${page}.html`)) },
   },
 }));

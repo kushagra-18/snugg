@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Help, privacy and terms are linked from About, and privacy from the Drive sign-in.
+
 ## 0.3.0
 
 - Search forgives typing mistakes, missing accents and missing spaces, shows why

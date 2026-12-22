@@ -493,15 +493,20 @@ function About() {
             </Button>
           )}
         </div>
-        {repository && (
-          <div className="mx-auto mt-4 flex max-w-80 flex-wrap justify-center">
-            <Out to={repository}>Source code</Out>
-            <Out to={`${repository}/graphs/contributors`}>Contributors</Out>
-            <Out to={`${repository}/blob/main/LICENSE`}>License</Out>
-            <Out to={`${repository}/blob/main/docs/THREAT_MODEL.md`}>Security design</Out>
-            <Out to={`${repository}/security/advisories/new`}>Report a vulnerability</Out>
-          </div>
-        )}
+        <div className="mx-auto mt-4 flex max-w-80 flex-wrap justify-center">
+          <Out to="https://snugg.site/help">Help</Out>
+          <Out to="https://snugg.site/privacy">Privacy</Out>
+          <Out to="https://snugg.site/terms">Terms</Out>
+          {repository && (
+            <>
+              <Out to={repository}>Source code</Out>
+              <Out to={`${repository}/graphs/contributors`}>Contributors</Out>
+              <Out to={`${repository}/blob/main/LICENSE`}>License</Out>
+              <Out to={`${repository}/blob/main/docs/THREAT_MODEL.md`}>Security design</Out>
+              <Out to="https://snugg.site/security#report">Report a vulnerability</Out>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

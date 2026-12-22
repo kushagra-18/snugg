@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Security | Snugg</title>
+    <meta name="description" content="How Snugg protects your vault, what it can't protect you from, and how to report a security problem." />
+    <meta name="theme-color" content="#a8c6cc" />
+    <link rel="icon" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="https://snugg.site/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./written.css" />
+  </head>
+  <body class="written">
+    <!-- top -->
+    <div class="sky">
+      <div class="view" id="view"></div>
+      <div class="branch" id="branch"></div>
+      <div class="wide">
+        <h1>Security</h1>
+        <p>How Snugg keeps your things safe, and where that stops.</p>
+      </div>
+    </div>
+    <main class="sheet wide">
+      <div id="nib"></div>
+      <div class="columns">
+        <!-- contents -->
+        <article class="prose">
+<div class="short" style="margin-top:0">
+  <h2>Before you trust it</h2>
+  <p>Nobody independent has audited Snugg yet. The code and the design are public so that anyone can check them. Until someone has, keep another copy of anything you can't lose.</p>
+</div>
+
+<h2 id="how">How your vault is locked</h2>
+<ol>
+  <li><b>Your password is made slow to guess.</b> Each guess costs an attacker 128 MB of memory, using Argon2id. Snugg refuses the weakest passwords.</li>
+  <li><b>It opens a random key made on your computer.</b> That key protects the whole vault. Your recovery key can open it too.</li>
+  <li><b>Everything is encrypted before it's stored.</b> That covers contents, names, notes, tags and thumbnails. The database that holds them is encrypted as well.</li>
+  <li><b>Changes are noticed.</b> If someone alters an encrypted file, Snugg refuses to open it and tells you.</li>
+</ol>
+
+<h2 id="who">Who can see what</h2>
+<table>
+  <thead><tr><th>Someone with</th><th>Can see</th><th>Can't see</th></tr></thead>
+  <tbody>
+    <tr><td>Your Google Drive, or Google itself</td><td>How many files there are, their rounded-up sizes, when they changed, and your vault's ID and creation date</td><td>Names, types, contents, notes, tags and thumbnails</td></tr>
+    <tr><td>Your computer while Snugg is locked</td><td>The same, plus the names of your vaults</td><td>Everything inside them</td></tr>
+    <tr><td>Our website or GitHub account</td><td>Nothing of yours</td><td>Your vault, your password and your Google account</td></tr>
+  </tbody>
+</table>
+
+<h2 id="limits">What Snugg can't protect you from</h2>
+<ul>
+  <li><b>A computer that's already infected.</b> Malware running as you can see what you see while the vault is open.</li>
+  <li><b>Losing both keys.</b> Without your password or recovery key, nobody can open your vault.</li>
+  <li><b>Copies outside the vault.</b> Files you export, and the originals of files you import, are ordinary files.</li>
+  <li><b>Deleted or old files in Drive.</b> Someone who can change your Drive could delete your files or bring back older ones. A computer that has synced before ignores older ones. A brand-new one can't tell.</li>
+  <li><b>Clipboard managers.</b> Snugg clears copied secrets and asks other apps not to record them. Not every app listens.</li>
+  <li><b>Secure erasing.</b> Disks, backups and Google may keep deleted data for a while.</li>
+</ul>
+<p><a href="https://github.com/kushagra-18/snugg/blob/main/docs/THREAT_MODEL.md">The threat model</a> has the full list.</p>
+
+<h2 id="downloads">Check your download</h2>
+<p>Snugg isn't signed with Apple or Microsoft yet, so your computer will warn you the first time. Only download it from snugg.site or <a href="https://github.com/kushagra-18/snugg/releases">our GitHub releases</a>. Each release has a file called <code>SHA256SUMS.txt</code>. To check yours, compare its line with the result of:</p>
+<ul>
+  <li><b>macOS:</b> <code>shasum -a 256 your-file</code></li>
+  <li><b>Windows:</b> <code>Get-FileHash your-file</code></li>
+  <li><b>Linux:</b> <code>sha256sum your-file</code></li>
+</ul>
+<p>A match shows the file arrived unchanged from the release.</p>
+
+<h2 id="report">Report a security problem</h2>
+<p>Write to <!--email_off--><a href="mailto:hello@snugg.site">hello@snugg.site</a><!--/email_off--> with "Security" in the subject. Please don't post it publicly until it's fixed.</p>
+<p>Tell us what you did, what happened and which version you used. Please test only on your own vaults, and don't send real passwords, recovery keys or vault contents. We won't take legal action over research done in good faith this way.</p>
+<p>Fixes go into the newest version, so keep Snugg up to date.</p>
+
+<h2 id="deeper">Read the details</h2>
+<ul>
+  <li><a href="https://github.com/kushagra-18/snugg/blob/main/docs/CRYPTOGRAPHY.md">Cryptography</a>: what we chose and why</li>
+  <li><a href="https://github.com/kushagra-18/snugg/blob/main/docs/VAULT_FORMAT.md">Vault format</a>: every byte of it</li>
+  <li><a href="https://github.com/kushagra-18/snugg/blob/main/docs/SYNC_PROTOCOL.md">Sync</a>: what storage sees and can do</li>
+  <li><a href="https://github.com/kushagra-18/snugg">Source code</a></li>
+</ul>
+        </article>
+      </div>
+    </main>
+    <!-- footer -->
+    <script type="module" src="./decorate.tsx"></script>
+  </body>
+</html>

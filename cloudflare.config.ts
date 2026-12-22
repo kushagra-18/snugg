@@ -7,5 +7,6 @@ export default defineConfig({
     compatibilityDate: "2026-12-01",
     domains: ["snugg.site", "www.snugg.site"],
     workersDev: false,
+    assets: { notFoundHandling: "404-page" },
   },
 });

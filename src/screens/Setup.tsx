@@ -249,7 +249,10 @@ export function ConnectGoogle({ onConnected }: { onConnected: () => void }) {
     <>
       <p className="mb-4 text-soft">
         Your browser will open so you can sign in. Snugg can only see files it creates, and
-        everything is encrypted before it leaves this computer.
+        everything is encrypted before it leaves this computer.{" "}
+        <button type="button" className="font-medium text-accent hover:text-ink" onClick={() => void api.openLink("https://snugg.site/privacy#google")}>
+          Privacy policy
+        </button>
       </p>
       <div className="flex gap-2">
         <Button

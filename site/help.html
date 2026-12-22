@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Help | Snugg</title>
+    <meta name="description" content="Answers about installing Snugg, Google Drive, lost passwords, backups and removing your data, and how to contact us." />
+    <meta name="theme-color" content="#a8c6cc" />
+    <link rel="icon" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="https://snugg.site/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./written.css" />
+  </head>
+  <body class="written">
+    <!-- top -->
+    <div class="sky">
+      <div class="view" id="view"></div>
+      <div class="branch" id="branch"></div>
+      <div class="wide">
+        <h1>Help</h1>
+        <p>Short answers to the things people ask, and how to reach us.</p>
+      </div>
+    </div>
+    <main class="sheet wide">
+      <div id="nib"></div>
+      <div class="columns">
+        <!-- contents -->
+        <article class="prose">
+<h2 id="start" style="margin-top:0">Getting started</h2>
+<h3>My computer says Snugg might not be safe</h3>
+<p>Snugg isn't signed with Apple or Microsoft yet. <b>On a Mac,</b> open it once, then go to System Settings, Privacy &amp; Security, and choose Open Anyway. <b>On Windows,</b> choose More info, then Run anyway. Only do this with a copy from snugg.site or our GitHub page. <a href="/security#downloads">You can check your download too.</a></p>
+<h3>Is it really free?</h3>
+<p>Yes. There's no account, trial or paid version, and the code is open source.</p>
+<h3>Does it work without the internet?</h3>
+<p>Yes. Everything except syncing works offline.</p>
+<h3>Is there a phone app?</h3>
+<p>Not yet. iPhone and Android are coming soon.</p>
+
+<h2 id="google">Google Drive</h2>
+<h3>Do I need it?</h3>
+<p>No. It's only for keeping a copy of your vault in your own Drive and using it on more than one computer.</p>
+<h3>How do I connect it?</h3>
+<p>Go to Settings, then Cloud. The current version, 0.3, asks for your own Google client first, which takes about ten minutes to make. <a href="https://github.com/kushagra-18/snugg/blob/main/docs/GOOGLE_DRIVE_SETUP.md">This guide walks you through it.</a> We're working on making it a normal sign-in.</p>
+<h3>Can Snugg or Google read my files?</h3>
+<p>Snugg can only reach the files it makes in your Drive, and only on your computer. Google stores them encrypted and doesn't have the key. <a href="/privacy#google">Here's exactly what each one sees.</a></p>
+<h3 id="disconnect">How do I disconnect it?</h3>
+<p>Go to Settings, then Cloud, and choose Disconnect. The encrypted files stay in your Drive. To delete them, delete the Snugg folder in Google Drive and empty its trash. You can also remove Snugg from <a href="https://myaccount.google.com/connections">your Google account's connections</a>.</p>
+
+<h2 id="password">Passwords and recovery</h2>
+<h3>I forgot my password</h3>
+<p>Use the recovery key you were given when you made the vault. It lets you set a new password.</p>
+<h3>I lost my recovery key</h3>
+<p>If you still know your password, open Settings, then Security, and replace it. The old one stops working.</p>
+<h3>I lost both</h3>
+<p>Then nobody can open the vault, including us. We're sorry. It's the cost of a vault that nobody else can open. If Touch ID still opens it, copy your things out now and make a new vault.</p>
+
+<h2 id="backups">Backups and moving</h2>
+<h3>How do I make a backup?</h3>
+<p>Go to Settings, then Storage, and choose a folder. The backup is encrypted, and opens with the same password. Syncing isn't a backup, because deleting something deletes it everywhere.</p>
+<h3>How do I move to a new computer?</h3>
+<p>Install Snugg there and choose Open an existing vault. Pick it from Google Drive or from a backup folder, then type your password.</p>
+<h3>What if Snugg disappears one day?</h3>
+<p>Your copy keeps working. The vault format is public, and there's a separate tool that opens vaults without the app. <a href="https://github.com/kushagra-18/snugg/blob/main/docs/RECOVERY.md">Here's how it works.</a></p>
+
+<h2 id="uninstall">Remove Snugg completely</h2>
+<p>This deletes your vaults for good, so export or back up what you want to keep first.</p>
+<ol>
+  <li>If you connected Google Drive, disconnect it in Settings, under Cloud.</li>
+  <li>For each vault, open Settings, then Security, and choose Remove from this computer.</li>
+  <li>Uninstall the app as you would any other.</li>
+  <li>Delete the leftover settings folder, if it's there:
+    <ul>
+      <li><b>macOS:</b> <code>~/Library/Application Support/app.snugg.desktop</code></li>
+      <li><b>Windows:</b> <code>%APPDATA%\app.snugg.desktop</code></li>
+      <li><b>Linux:</b> <code>~/.local/share/app.snugg.desktop</code></li>
+    </ul>
+  </li>
+  <li>To remove the copy in Drive, delete the Snugg folder there and empty the trash.</li>
+</ol>
+
+<h2 id="contact">Contact us</h2>
+<p><b>Anything at all:</b> write to <!--email_off--><a href="mailto:hello@snugg.site">hello@snugg.site</a><!--/email_off-->.</p>
+<p><b>Bugs and ideas:</b> you can also <a href="https://github.com/kushagra-18/snugg/issues">open an issue on GitHub</a>. Issues are public, so leave out anything private.</p>
+<p><b>Security problems:</b> email us, and <a href="/security#report">read this first</a>.</p>
+<p>Tell us your system and Snugg's version, which is in Settings under About. Never send anyone your password or recovery key. We'll never ask for them.</p>
+        </article>
+      </div>
+    </main>
+    <!-- footer -->
+    <script type="module" src="./decorate.tsx"></script>
+  </body>
+</html>

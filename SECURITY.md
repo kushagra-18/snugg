@@ -4,7 +4,7 @@ Snugg has not been independently audited.
 
 ## Reporting a problem
 
-Please use GitHub's private vulnerability reporting on this repository rather than
+Please write to hello@snugg.site with "Security" in the subject rather than opening
 a public issue. Say what you did, what happened and which version you used. Please
 don't include real vault contents, passwords or recovery keys.
 
