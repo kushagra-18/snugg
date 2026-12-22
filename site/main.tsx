@@ -3,13 +3,14 @@ import "@fontsource-variable/gabarito";
 import "@fontsource-variable/hanken-grotesk";
 import "./site.css";
 
-import { ArrowRight, Check, Copy, Pause, Play } from "lucide-react";
+import { ArrowRight, Pause, Play } from "lucide-react";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { Wordmark } from "../src/brand/Wordmark";
 import { chapters, Film, LENGTH } from "../src/screens/Film";
 import { Burrow } from "./Burrow";
+import { Downloads, HeroDownload } from "./Downloads";
 import { still, useScroll, useSeen } from "./hooks";
 import { Nib } from "./Nib";
 import { Ground, Hazel, Meadow, Nest, Thicket, Wall } from "./scenery";
@@ -77,9 +78,10 @@ function Hero() {
             keeps a sealed copy in your Google Drive.
           </p>
           <div className="actions">
-            <a className="press" href="#get">Get Snugg</a>
+            <HeroDownload />
             <a className="text" href="#tour">Watch the tour <ArrowRight size={17} /></a>
           </div>
+          <p className="soon">For macOS, Windows and Linux. iPhone and Android are coming soon.</p>
         </div>
         <Demo />
         <p className="aside">This is the real interface with a pretend vault. Click around.</p>
@@ -144,38 +146,14 @@ const limits: [string, string][] = [
   ["Replace a backup", "Deleting something on one computer deletes it on the others. Snugg makes encrypted backups to any folder."],
 ];
 
-const commands = "pnpm install\npnpm tauri build";
-
 function Get() {
-  const [copied, setCopied] = useState(false);
   return (
     <section className="get" id="get">
       <Wall at="50%" />
       <h2>Move in</h2>
-      {repository ? (
-        <p>Free and open source, made for macOS, Windows and Linux. Only the Mac version has been tried so far.</p>
-      ) : (
-        <p>
-          Snugg is free software, made for macOS, Windows and Linux. Only the Mac version has been
-          tried so far. There are no installers yet, so you build it from the source folder.
-        </p>
-      )}
-      {repository && (
-        <div className="actions">
-          <a className="press light" href={`${repository}/releases`}>Downloads</a>
-          <a className="text" href={repository}>Source code <ArrowRight size={17} /></a>
-        </div>
-      )}
-      <div className="terminal">
-        <pre>{commands}</pre>
-        <button
-          type="button"
-          aria-label="Copy the commands"
-          onClick={() => void navigator.clipboard.writeText(commands).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))}
-        >
-          {copied ? <Check size={17} /> : <Copy size={17} />}
-        </button>
-      </div>
+      <p>Free, and there's no account to make. Pick your computer.</p>
+      <Downloads />
+      {repository && <a className="text source" href={repository}>Source code <ArrowRight size={17} /></a>}
       <Nest><Nib size={300} /></Nest>
     </section>
   );

@@ -64,7 +64,12 @@ jobs:
           PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          [ -n "$CERTIFICATE" ] || exit 0
+          # With no certificate, sign "ad hoc". Otherwise macOS calls the download
+          # damaged and doesn't offer a way to open it.
+          if [ -z "$CERTIFICATE" ]; then
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            exit 0
+          fi
           {
             echo "APPLE_CERTIFICATE<<EOF"; echo "$CERTIFICATE"; echo "EOF"
             echo "APPLE_CERTIFICATE_PASSWORD=$CERTIFICATE_PASSWORD"

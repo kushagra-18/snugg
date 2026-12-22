@@ -7,6 +7,16 @@
    Windows x64 and Linux x64, adds `SHA256SUMS.txt`, and leaves a **draft**.
 4. Try the installers, then publish the draft.
 
+## Landing page downloads
+
+`pnpm site:downloads` copies the newest release's installers, drafts included,
+into `site/public/downloads` and describes them in `site/downloads.json`. Commit
+the second; Git ignores the first. It needs the `gh` command, signed in. The page
+serves the files itself, because a private repository's releases can't be
+downloaded by visitors. Once the repository is public, the page can link to GitHub
+instead: build it with
+`VITE_DOWNLOADS=https://github.com/<owner>/<name>/releases/download/v<version>`.
+
 ## Repository secrets
 
 All optional. Never commit any of them.

@@ -56,8 +56,9 @@ pnpm test
 ```
 
 `pnpm site` serves the landing page on <http://localhost:7777>, and
-`pnpm site:build` writes it to `dist-site`. Set `VITE_REPOSITORY` to the public
-address of the code to show download and source links.
+`pnpm site:build` writes it to `dist-site`. Run `pnpm site:downloads` first to fetch
+the installers it offers. Set `VITE_REPOSITORY` to the public address of the code to
+show a source link.
 
 Set `SNUGG_DATA_DIR` to keep a development build away from your real vaults.
 

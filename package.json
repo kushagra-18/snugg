@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "site": "vite --config site/vite.config.ts",
+    "site:downloads": "node site/fetch-downloads.mjs",
     "site:build": "vite build --config site/vite.config.ts",
     "tauri": "tauri"
   },
