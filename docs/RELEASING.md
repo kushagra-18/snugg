@@ -11,11 +11,11 @@
 
 `pnpm site:downloads` copies the newest release's installers, drafts included,
 into `site/public/downloads` and describes them in `site/downloads.json`. Commit
-the second; Git ignores the first. It needs the `gh` command, signed in. The page
-serves the files itself, because a private repository's releases can't be
-downloaded by visitors. Once the repository is public, the page can link to GitHub
-instead: build it with
-`VITE_DOWNLOADS=https://github.com/<owner>/<name>/releases/download/v<version>`.
+the second; Git ignores the first. It needs the `gh` command, signed in.
+
+`pnpm site:deploy` puts the page on Cloudflare as a Worker called `snugg`, and needs
+the `cf` command, signed in. The public page links to the installers on GitHub, so
+publish the release first.
 
 ## Repository secrets
 

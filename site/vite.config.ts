@@ -4,20 +4,33 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import downloads from "./downloads.json" with { type: "json" };
+
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-export default defineConfig(({ command }) => ({
+const repository = "https://github.com/kushagra-18/snugg";
+// The public page hands out GitHub's copies of the installers instead of its own.
+const online = {
+  "import.meta.env.VITE_REPOSITORY": JSON.stringify(repository),
+  "import.meta.env.VITE_DOWNLOADS": JSON.stringify(`${repository}/releases/download/v${downloads.version}`),
+};
+
+export default defineConfig(({ command, mode }) => ({
   root: here("."),
   plugins: [react(), tailwindcss()],
   clearScreen: false,
   server: { port: 7777, strictPort: true, host: "localhost", fs: { allow: [here("..")] } },
   preview: { port: 7777, strictPort: true, host: "localhost" },
   // The demo is the real interface on the pretend vault, which app builds drop.
-  define: command === "build" ? { "import.meta.env.DEV": "true" } : {},
+  define: {
+    ...(command === "build" && { "import.meta.env.DEV": "true" }),
+    ...(mode === "online" && online),
+  },
   build: {
     target: "es2022",
     outDir: here("../dist-site"),
     emptyOutDir: true,
+    copyPublicDir: mode !== "online",
     chunkSizeWarningLimit: 800,
     rolldownOptions: { input: [here("index.html"), here("demo.html")] },
   },
