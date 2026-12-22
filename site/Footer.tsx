@@ -1,9 +1,8 @@
 import { Wordmark } from "../src/brand/Wordmark";
-
-const repository = "https://github.com/kushagra-18/snugg";
+import { GitHub, github as repository } from "./GitHub";
 
 const columns: [string, [string, string][]][] = [
-  ["Snugg", [["Download", "/#get"], ["What Google sees", "/#google"], ["How it works", "/#tour"], ["Limits", "/#limits"]]],
+  ["Snugg", [["Download", "/#get"], ["Sync", "/#sync"], ["What Google sees", "/#google"], ["How it works", "/#tour"], ["Limits", "/#limits"]]],
   ["Help", [["Questions", "/help"], ["Contact", "/help#contact"], ["Report a problem", `${repository}/issues`], ["Releases", `${repository}/releases`]]],
   ["Trust", [["Privacy", "/privacy"], ["Terms", "/terms"], ["Security", "/security"], ["Source code", repository]]],
 ];
@@ -14,6 +13,7 @@ export const Footer = () => (
     <div className="foot-about">
       <a href="/" aria-label="Snugg, home"><Wordmark height={27} /></a>
       <p>Your private things, kept safe. The app has no account, no tracking and no server of ours.</p>
+      <a className="github" href={repository}><GitHub /> Snugg on GitHub</a>
     </div>
     {columns.map(([title, links]) => (
       <nav key={title} aria-label={title}>
@@ -22,7 +22,7 @@ export const Footer = () => (
       </nav>
     ))}
     <p className="foot-end">
-      Free software under the <a href={`${repository}/blob/main/LICENSE`}>GPL-3.0</a>. Google Drive is a trademark of
+      Open source under the <a href={`${repository}#license`}>GPL-3.0</a>. Google Drive is a trademark of
       Google LLC. Snugg isn't made or endorsed by Google.
     </p>
   </footer>

@@ -12,10 +12,12 @@ import { chapters, Film, LENGTH } from "../src/screens/Film";
 import { Burrow } from "./Burrow";
 import { Downloads, HeroDownload } from "./Downloads";
 import { Footer } from "./Footer";
+import { GitHub, github } from "./GitHub";
 import { still, useScroll, useSeen } from "./hooks";
 import { Nib } from "./Nib";
 import { Ground, Hazel, Meadow, Nest, Thicket, Wall } from "./scenery";
 import { Sealed } from "./Sealed";
+import { Sync } from "./Sync";
 
 /** Set VITE_REPOSITORY when the code has a public home. */
 const repository: string | undefined = import.meta.env.VITE_REPOSITORY;
@@ -27,10 +29,13 @@ function Nav() {
     <header className={`nav ${stuck ? "stuck" : ""}`}>
       <a href="#top" aria-label="Snugg, back to the top"><Wordmark height={27} /></a>
       <nav aria-label="Page">
+        <a href="#sync">Sync</a>
         <a href="#google">What Google sees</a>
         <a href="#tour">How it works</a>
         <a href="#limits">Limits</a>
+        <a className="github" href={github}><GitHub size={18} /> GitHub</a>
       </nav>
+      <a className="github only-narrow" href={github} aria-label="Snugg on GitHub"><GitHub /></a>
       <a className="press small" href="#get">Get Snugg</a>
     </header>
   );
@@ -81,14 +86,15 @@ function Hero() {
         <div className="opening">
           <h1>Your private things, kept safe</h1>
           <p>
-            Snugg locks your files, photos, notes and passwords on your own computer. If you like, it
-            keeps a sealed copy in your Google Drive.
+            Snugg locks up your files, photos, notes and passwords, then keeps them in step on all your
+            computers through your own Google Drive. Google can't read any of it.
           </p>
           <div className="actions">
             <HeroDownload />
             <a className="text" href="#tour">Watch the tour <ArrowRight size={17} /></a>
           </div>
           <p className="soon">For macOS, Windows and Linux. iPhone and Android are coming soon.</p>
+          <a className="github" href={github}><GitHub /> Free and open source on GitHub</a>
         </div>
         <Demo />
         <p className="aside">This is the real interface with a pretend vault. Click around.</p>
@@ -176,6 +182,7 @@ function Page() {
       <Nav />
       <main>
         <Hero />
+        <Sync />
         <section className="google wide" id="google">
           <div className="heading">
             <h2>Google Drive holds it.<br /><span>It can't read it.</span></h2>
