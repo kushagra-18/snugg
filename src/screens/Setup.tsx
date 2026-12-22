@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Cloud, Copy, HardDrive, KeyRound } from "lucide-react";
+import { ArrowLeft, Check, Cloud, Copy, Download, HardDrive, KeyRound } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Mascot } from "../brand/Mascot";
@@ -136,6 +136,19 @@ export function RecoveryKeyStep({ value, onDone }: { value: string; onDone: () =
   const [typed, setTyped] = useState("");
   const [wrong, setWrong] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  const save = async () => {
+    setProblem("");
+    try {
+      await api.saveRecoveryKey(value);
+      setSaved(true);
+    } catch (error) {
+      const { code, message } = failure(error);
+      if (code !== "cancelled") setProblem(message);
+    }
+  };
 
   if (checking) {
     return (
@@ -187,15 +200,22 @@ export function RecoveryKeyStep({ value, onDone }: { value: string; onDone: () =
         ))}
       </ol>
       <p className="mt-4 text-soft">
-        If you lose both the password and this key, nobody can open the vault again. Not even us.
+        {saved
+          ? "Saved as a plain text file that anyone can read. Print it or move it to a USB stick, then delete it from this computer."
+          : "If you lose both the password and this key, nobody can open the vault again. Not even us."}
       </p>
+      <Problem>{problem}</Problem>
       <div className="mt-5 flex gap-2">
         <Button
           large
           onClick={() => void api.copyText(value).then(() => setCopied(true))}
         >
           {copied ? <Check size={14} /> : <Copy size={14} />}
-          {copied ? "Copied for now" : "Copy"}
+          {copied ? "Copied" : "Copy"}
+        </Button>
+        <Button large onClick={() => void save()}>
+          {saved ? <Check size={14} /> : <Download size={14} />}
+          {saved ? "Downloaded" : "Download"}
         </Button>
         <Button look="primary" large className="flex-1" onClick={() => setChecking(true)}>
           I've saved it

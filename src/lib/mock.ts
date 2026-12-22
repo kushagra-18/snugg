@@ -297,6 +297,7 @@ const commands: Record<string, (a: any) => unknown> = {
   },
   set_sync: ({ enabled }) => ((syncing = enabled), emit("sync", status())),
   save_preferences: ({ preferences: next }) => void Object.assign(preferences, next),
+  save_recovery_key: async () => void (await wait(300)),
   new_recovery_key: async () => (await wait(500), RECOVERY),
 };
 

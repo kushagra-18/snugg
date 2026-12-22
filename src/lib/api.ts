@@ -303,5 +303,6 @@ export const api = {
     c<void>("change_password", { current, next }),
   resetPassword: (recovery: string, next: string) =>
     c<void>("reset_password", { recovery, next }),
+  saveRecoveryKey: (key: string) => c<void>("save_recovery_key", { key }),
   newRecoveryKey: (password: string) => c<string>("new_recovery_key", { password }),
 };

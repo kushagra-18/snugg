@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { backend } from "./lib/api";
 import { useStore } from "./lib/store";
+import { RecoveryKeyStep } from "./screens/Setup";
 import { Markdown } from "./ui/Markdown";
 
 const call = vi.spyOn(backend, "call");
@@ -91,6 +92,23 @@ test("a mistyped search still finds it, marks it, and Enter opens it", async () 
   expect([...found[0]!.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["Packing", "list"]);
   fireEvent.keyDown(box, { key: "Enter" });
   expect(((await screen.findByLabelText("Title")) as HTMLInputElement).value).toBe("Packing list");
+});
+
+test("a recovery key can be downloaded", async () => {
+  const saved = vi.fn();
+  render(<RecoveryKeyStep value="AAAAA-BBBBB" onDone={saved} />);
+  call.mockImplementationOnce(async () => Promise.reject({ code: "cancelled", message: "Cancelled." }));
+  fireEvent.click(await button("Download"));
+  await act(async () => {});
+  expect(screen.queryByRole("alert")).toBeNull();
+  call.mockImplementationOnce(async () => Promise.reject({ code: "other", message: "The disk is full." }));
+  fireEvent.click(await button("Download"));
+  expect((await screen.findByRole("alert")).textContent).toBe("The disk is full.");
+  fireEvent.click(await button("Download"));
+  await button("Downloaded");
+  expect(calls("save_recovery_key").at(-1)).toEqual({ key: "AAAAA-BBBBB" });
+  expect(screen.getByText(/delete it from this computer/)).toBeTruthy();
+  expect(saved).not.toHaveBeenCalled();
 });
 
 test("a search that finds nothing here can look everywhere", async () => {

@@ -899,9 +899,75 @@ pub async fn new_recovery_key(handle: AppHandle, password: Hidden) -> Outcome<Hi
     .await
 }
 
+/// Writes a recovery key to a text file the person chooses. Only a real key is
+/// accepted, so the page can't use this to write anything else.
+#[tauri::command]
+pub async fn save_recovery_key(handle: AppHandle, key: Hidden) -> Outcome<()> {
+    blocking(handle, move |handle, app| {
+        let name = app.vault()?.name()?;
+        let sheet = recovery_sheet(&name, &RecoveryKey::parse(&key)?);
+        let dialog = handle.dialog().file().set_title("Save recovery key");
+        let picked = dialog
+            .set_file_name("Snugg recovery key.txt")
+            .add_filter("Text", &["txt"])
+            .blocking_save_file()
+            .ok_or(Error::Cancelled)?;
+        let path = picked
+            .into_path()
+            .map_err(|_| Error::Invalid("The key can't be saved there.".into()))?;
+        Ok(write_private(&path, sheet.as_bytes())?)
+    })
+    .await
+}
+
+fn recovery_sheet(vault: &str, key: &RecoveryKey) -> Hidden {
+    Zeroizing::new(format!(
+        "Snugg recovery key\r\n\r\nVault: {vault}\r\n\r\n{}\r\n\r\n\
+         Anyone with this key and a copy of the vault can open it. Print this file or\r\n\
+         move it to a USB stick, then delete it from this computer.\r\n\r\n\
+         To use it, choose \"Forgot the password?\" when Snugg asks for your password.\r\n",
+        *key.display()
+    ))
+}
+
+/// Writes a file that other accounts on this computer can't read.
+fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    // A file that was already there keeps its old permissions until now. Some
+    // memory sticks have none to set, and that's no reason to fail.
+    #[cfg(unix)]
+    let _ = file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600));
+    file.write_all(data)?;
+    file.sync_all()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::safe_link;
+    use super::*;
+
+    #[test]
+    fn a_saved_recovery_key_reads_back_and_is_private() {
+        let key = RecoveryKey::generate();
+        let path = std::env::temp_dir().join(format!("snugg-{}.txt", crypto::new_id()));
+        std::fs::write(&path, "something longer that was here before".repeat(40)).unwrap();
+        write_private(&path, recovery_sheet("Home", &key).as_bytes()).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        std::fs::remove_file(&path).unwrap();
+        assert!(text.starts_with("Snugg recovery key") && text.contains("Vault: Home"));
+        assert!(!text.contains("here before"));
+        let line = text.lines().find(|l| l.matches('-').count() == 10).unwrap();
+        assert_eq!(*RecoveryKey::parse(line).unwrap().display(), *key.display());
+    }
 
     #[test]
     fn notes_can_only_open_harmless_links() {

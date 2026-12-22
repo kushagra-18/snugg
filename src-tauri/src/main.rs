@@ -138,6 +138,7 @@ fn main() {
             commands::change_password,
             commands::reset_password,
             commands::new_recovery_key,
+            commands::save_recovery_key,
             commands::generate_password,
             commands::settle,
             commands::duplicate_items,
