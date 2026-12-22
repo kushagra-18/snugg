@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
@@ -15,6 +15,9 @@ const press = (key: string, more = {}) => fireEvent.keyDown(document.activeEleme
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 /** The first row or tile with this name. */
 const item = async (name: string) => (await screen.findAllByText(name))[0]!;
+
+// Shared build machines can be several times slower than a laptop.
+configure({ asyncUtilTimeout: 4000 });
 
 beforeAll(() => {
   // jsdom has no layout. Give everything a size so rows are drawn.
