@@ -31,6 +31,10 @@ struct Google {
     revoked: bool,
     next: u32,
     log: Vec<String>,
+    /// Ids of files that were created, changed or removed, in order.
+    changes: Vec<String>,
+    /// Change tokens below this have expired.
+    oldest_token: usize,
 }
 
 struct Reply(u16, Vec<(String, String)>, Vec<u8>);
@@ -62,6 +66,7 @@ impl Google {
         let id = format!("file{}", self.next);
         let name = stored.metadata["name"].clone();
         self.files.insert(id.clone(), stored);
+        self.changes.push(id.clone());
         ok(json!({ "id": id, "name": name }))
     }
 
@@ -142,6 +147,30 @@ impl Google {
                 }
                 ok(page)
             }
+            ("GET", "/drive/changes/startPageToken") => {
+                ok(json!({ "startPageToken": self.changes.len().to_string() }))
+            }
+            ("GET", "/drive/changes") => {
+                let from: usize = query["pageToken"].parse().unwrap();
+                if from < self.oldest_token {
+                    let gone = r#"{"error":{"message":"Invalid page token"}}"#;
+                    return Reply(410, vec![], gone.into());
+                }
+                let to = self.changes.len().min(from + 2);
+                let changes: Vec<Value> = self.changes[from..to]
+                    .iter()
+                    .map(|id| match self.files.get(id) {
+                        Some(file) => json!({ "fileId": id, "removed": false, "file": {
+                            "name": file.metadata["name"], "trashed": false,
+                            "appProperties": file.metadata["appProperties"],
+                        }}),
+                        None => json!({ "fileId": id, "removed": true }),
+                    })
+                    .collect();
+                let more = to < self.changes.len();
+                let next = if more { "nextPageToken" } else { "newStartPageToken" };
+                ok(json!({ "changes": changes, next: to.to_string() }))
+            }
             ("POST", "/drive/files") => self
                 .add(Stored { metadata: serde_json::from_slice(&body).unwrap(), content: vec![] }),
             ("GET", _) => match self.files.get(&id) {
@@ -149,7 +178,10 @@ impl Google {
                 None => Reply(404, vec![], b"{}".to_vec()),
             },
             ("DELETE", _) => match self.files.remove(&id) {
-                Some(_) => Reply(204, vec![], vec![]),
+                Some(_) => {
+                    self.changes.push(id);
+                    Reply(204, vec![], vec![])
+                }
                 None => Reply(404, vec![], b"{}".to_vec()),
             },
             ("PATCH", _) => {
@@ -409,6 +441,85 @@ fn a_vault_travels_through_drive() {
     let sizes: Vec<usize> =
         google.lock().unwrap().files.values().map(|f| f.content.len()).collect();
     assert!(sizes.iter().all(|size| *size < 1 << 20), "the large object is gone: {sizes:?}");
+}
+
+#[test]
+fn quiet_syncs_ask_only_what_changed() {
+    let (google, endpoints) = start();
+    let (_dir, vault, _) = fixtures::vault();
+    sync::enable(&vault).unwrap();
+    let session = session(&endpoints, true);
+    // A new Drive each time, as the app does: only the cursor carries over.
+    let sync = |vault: &Vault| {
+        sync::sync(vault, &drive(&session, vault.id()), true, &|_| {}).unwrap();
+        std::mem::take(&mut google.lock().unwrap().log)
+    };
+    let count = |log: &[String], what: &str| log.iter().filter(|l| *l == what).count();
+    assert!(count(&sync(&vault), "GET /drive/files") > 0);
+    sync(&vault);
+    let quiet = sync(&vault);
+    assert_eq!(count(&quiet, "GET /drive/files"), 0, "{quiet:?}");
+    assert_eq!(count(&quiet, "GET /drive/changes"), 1, "{quiet:?}");
+
+    // Someone deletes the operation in Drive's own interface, then the token
+    // expires. Neither is a problem.
+    vault.create_note("One", "", None).unwrap();
+    sync(&vault);
+    sync(&vault);
+    {
+        let mut google = google.lock().unwrap();
+        google.oldest_token = google.changes.len() + 1;
+        google.changes.extend(["x".into(), "y".into()]);
+    }
+    let expired = sync(&vault);
+    assert!(count(&expired, "GET /drive/files") > 0);
+    assert_eq!(count(&sync(&vault), "GET /drive/files"), 0, "and the new token works");
+}
+
+/// Runs only when asked, against a real account that you own:
+/// SNUGG_TEST_CLIENT_ID, SNUGG_TEST_CLIENT_SECRET, SNUGG_TEST_REFRESH_TOKEN.
+#[test]
+#[ignore = "needs a real Google account"]
+fn a_real_google_drive_round_trip() {
+    let value = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("set {name}"));
+    let store = Memory(Mutex::new(Some(value("SNUGG_TEST_REFRESH_TOKEN"))));
+    let client = Client {
+        id: value("SNUGG_TEST_CLIENT_ID"),
+        secret: std::env::var("SNUGG_TEST_CLIENT_SECRET").ok(),
+    };
+    let session = Arc::new(Session::new(client, Endpoints::default(), Arc::new(store)));
+    let (_dir, vault, _) = fixtures::vault();
+    vault.create_note("Real", "round trip", None).unwrap();
+    sync::enable(&vault).unwrap();
+    let remote = Drive::new(session.clone(), vault.id()).unwrap();
+    let clean_up = || -> Result<()> {
+        let listing = remote.list()?;
+        for (area, ids) in [
+            (Area::Objects, &listing.objects),
+            (Area::Operations, &listing.operations),
+            (Area::Snapshots, &listing.snapshots),
+        ] {
+            ids.iter().try_for_each(|id| remote.delete(area, id))?;
+        }
+        let folder = remote.vault_folder()?;
+        let url = remote.api.url(&format!("/files/{folder}"), &[])?;
+        remote.api.send(Method::DELETE, &url, &[], &mut || Ok(Vec::new())).map(drop)
+    };
+    let result = (|| {
+        sync::sync(&vault, &remote, true, &|_| {})?;
+        let header = Drive::discover(&session)?
+            .into_iter()
+            .find(|h| h.vault_id == vault.id())
+            .ok_or(Error::NotFound)?;
+        let keys = header.unlock_with_master(vault.keys().master().clone())?;
+        let other = tempfile::tempdir()?;
+        let copy = Vault::install(other.path(), header, keys)?;
+        sync::adopt(&copy)?;
+        sync::sync(&copy, &Drive::new(session.clone(), copy.id())?, true, &|_| {})?;
+        Ok::<_, Error>(copy.list(&Query::default())?.len())
+    })();
+    clean_up().unwrap();
+    assert_eq!(result.unwrap(), 1);
 }
 
 #[test]

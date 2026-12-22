@@ -6,6 +6,9 @@ pub mod error;
 pub mod library;
 pub mod media;
 pub mod oauth;
+#[cfg(test)]
+mod properties;
+pub mod recovery;
 pub mod remote;
 pub mod store;
 pub mod sync;

@@ -3,6 +3,8 @@
 mod commands;
 mod device;
 mod failure;
+#[cfg(target_os = "macos")]
+mod menu;
 mod protocol;
 mod state;
 
@@ -43,13 +45,28 @@ fn main() {
                     window.set_background_color(Some(Color(0x21, 0x1f, 0x1c, 0xff)))?;
                 }
             }
+            #[cfg(target_os = "macos")]
+            app.set_menu(menu::build(app.handle())?)?;
+            #[cfg(feature = "updater")]
+            if let (Some(repository), Some(key)) =
+                (commands::REPOSITORY, option_env!("SNUGG_UPDATE_KEY"))
+            {
+                let feed = format!("{repository}/releases/latest/download/latest.json");
+                let updater = tauri_plugin_updater::Builder::new().pubkey(key);
+                app.handle().plugin(updater.build())?;
+                // The address is only used when someone asks for an update.
+                app.manage(commands::Feed(feed.parse()?));
+            }
             app.manage(App::new(library));
             state::start_background_work(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
-            let WindowEvent::DragDrop(event) = event else { return };
             let app = window.state::<App>();
+            if let WindowEvent::Focused(false) = event {
+                app.lock_on_blur(window.app_handle());
+            }
+            let WindowEvent::DragDrop(event) = event else { return };
             if app.vault().is_err() {
                 return;
             }
@@ -119,7 +136,20 @@ fn main() {
             commands::rename_vault,
             commands::change_password,
             commands::reset_password,
-            commands::new_recovery_key
+            commands::new_recovery_key,
+            commands::generate_password,
+            commands::settle,
+            commands::duplicate_items,
+            commands::import_folder,
+            commands::cancel_import,
+            commands::storage,
+            commands::check_vault,
+            commands::set_pinned,
+            commands::free_up,
+            commands::show_vault_folder,
+            commands::open_link,
+            commands::update_app,
+            commands::sync_activity
         ])
         .run(tauri::generate_context!())
         .expect("Snugg couldn't start");

@@ -1,0 +1,12 @@
+[package]
+name = "snugg-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Inspect, verify and recover Snugg vaults without the app."
+
+[dependencies]
+rpassword = "7"
+snugg-core = { path = "../snugg-core" }
+tempfile = "3"
+zeroize = "1"

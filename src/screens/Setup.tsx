@@ -631,8 +631,8 @@ export function Welcome({ onCancel }: { onCancel?: () => void }) {
     <Page width={300} onBack={onCancel}>
       <div className="text-center">
         <Mascot size={190} className="mx-auto" />
-        <h1 className="mt-6 text-xl font-semibold tracking-[-0.01em]">Make yourself at home.</h1>
-        <p className="mt-1.5 text-soft">Keep your private things somewhere safe.</p>
+        <h1 className="mt-6 text-xl font-semibold tracking-[-0.01em]">Your private things, kept safe</h1>
+        <p className="mt-1.5 text-balance text-soft">Files, photos, notes and passwords that only you can open.</p>
         <div className="mt-7 space-y-2">
           <Button look="primary" large className="w-full" onClick={() => setPath("create")}>
             Create a new vault

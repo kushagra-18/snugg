@@ -34,6 +34,7 @@ pub struct Vault {
     db: Mutex<Connection>,
     device: String,
     closed: AtomicBool,
+    stop_import: AtomicBool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -63,6 +64,11 @@ pub struct Item {
     /// Changes whenever the thumbnail does, so it doubles as a cache key.
     pub thumb: Option<String>,
     pub cloud: CloudState,
+    /// Edited in two places at once, and nobody has chosen yet.
+    pub conflict: bool,
+    pub expires: Option<String>,
+    /// Kept on this device even when other files stay in the cloud.
+    pub pinned: bool,
     #[serde(skip)]
     pub object: Option<String>,
 }
@@ -77,6 +83,48 @@ pub struct ItemDetail {
     pub secret: Option<Secret>,
     pub collections: Vec<String>,
     pub versions: Vec<VersionInfo>,
+    /// The version on screen. Saving names it, so an edit that arrived in the
+    /// meantime is noticed instead of replaced.
+    pub version: Option<String>,
+    pub conflicts: Vec<Conflict>,
+    pub attachments: Vec<Item>,
+}
+
+/// The other side of a conflict.
+#[derive(Debug, Serialize)]
+pub struct Conflict {
+    pub version: String,
+    pub at: i64,
+    pub body: Option<String>,
+    /// Which fields of a secret differ. Values stay hidden.
+    pub differs: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Settle {
+    /// Keep what's current. The other version stays in history.
+    Mine,
+    /// Switch to the other version. The current one stays in history.
+    Theirs,
+    /// Keep the current one here and give the other its own item.
+    Both,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct Storage {
+    pub files: u64,
+    pub bytes: u64,
+    /// Files this vault refers to that aren't on this device.
+    pub elsewhere: u64,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct Checkup {
+    pub checked: usize,
+    /// Names of items whose stored data failed its check.
+    pub damaged: Vec<String>,
+    pub elsewhere: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -92,6 +140,7 @@ pub struct Collection {
     pub id: String,
     pub name: String,
     pub count: u64,
+    pub pinned: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -111,6 +160,10 @@ pub struct Query {
     pub search: String,
     pub sort: String,
     pub descending: bool,
+    /// image, video, audio, pdf, text, note or secret.
+    pub kind: Option<String>,
+    /// Only things added in the last this many days.
+    pub days: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -126,6 +179,7 @@ pub struct Patch {
 pub struct ImportReport {
     pub added: Vec<String>,
     pub failed: Vec<(String, String)>,
+    pub cancelled: bool,
 }
 
 fn view_clause(view: &str) -> &'static str {
@@ -142,6 +196,8 @@ fn view_clause(view: &str) -> &'static str {
         "favorites" => "trashed_at IS NULL AND favorite",
         "recent" => "trashed_at IS NULL AND created_at > :since",
         "trash" => "trashed_at IS NOT NULL",
+        "conflicts" => "trashed_at IS NULL AND conflict",
+        "expiring" => "trashed_at IS NULL AND expires <= date('now', 'localtime', '+30 days')",
         _ => "trashed_at IS NULL",
     }
 }
@@ -210,6 +266,7 @@ impl Vault {
             db: Mutex::new(db),
             device,
             closed: AtomicBool::new(false),
+            stop_import: AtomicBool::new(false),
         })
     }
 
@@ -311,7 +368,7 @@ impl Vault {
         Ok(statement.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
     }
 
-    pub(crate) fn remove_local(&self, objects: &[String]) {
+    pub fn remove_local(&self, objects: &[String]) {
         for object in objects {
             // Already gone is fine, and anything else is retried on the next write.
             let _ = fs::remove_file(self.object_path(object));
@@ -409,6 +466,57 @@ impl Vault {
         self.commit(ids.iter().map(|id| set(&item(id), field.as_str(), member)).collect())
     }
 
+    /// Copies items, contents included. Each copy is encrypted under its own
+    /// id, so deleting one never affects the other.
+    pub fn duplicate(&self, ids: &[String]) -> Result<Vec<String>> {
+        let mut copies = Vec::new();
+        for id in ids {
+            let row = self.row(id)?;
+            let (versions, current) = self.versions_of(id)?;
+            let mut version = versions
+                .into_iter()
+                .find(|v| Some(&v.0) == current.as_ref())
+                .ok_or(Error::NotFound)?
+                .1;
+            (version.at, version.began) = (now(), now());
+            (version.parent, version.merged) = (Some(String::new()), Vec::new());
+            if let Some(object) = &version.object {
+                version.object = Some(self.copy_object(object, version.size)?);
+            }
+            let (copy, mut sets) =
+                self.new_item(&row.kind, &copy_name(&row.name), &row.mime, version);
+            let (from, to) = (item(id), item(&copy));
+            if let Some(thumb) = row.thumb.filter(|t| self.has_object(t)) {
+                let mut picture = Vec::new();
+                self.open_object(&thumb)?.read_to_end(&mut picture).map_err(crypto::unwrap_io)?;
+                let object = new_id();
+                self.write_object(&object, picture.len() as u64, &mut &picture[..])?;
+                sets.push(set(&to, "thumb", object));
+            }
+            sets.push(set(&to, "tags", row.tags));
+            {
+                let db = self.db()?;
+                if let Some((note, ..)) = store::register(&db, &from, "note")? {
+                    sets.push(set(&to, "note", note));
+                }
+                let mut statement =
+                    db.prepare_cached("SELECT collection FROM membership WHERE item = ?1")?;
+                for collection in statement.query_map([id], |r| r.get::<_, String>(0))? {
+                    sets.push(set(&to, format!("in:{}", collection?), true));
+                }
+            }
+            self.commit(sets)?;
+            copies.push(copy);
+        }
+        Ok(copies)
+    }
+
+    fn copy_object(&self, object: &str, len: u64) -> Result<String> {
+        let copy = new_id();
+        self.write_object(&copy, len, &mut self.open_object(object)?)?;
+        Ok(copy)
+    }
+
     fn new_item(&self, kind: &str, name: &str, mime: &str, version: Version) -> (String, Vec<Set>) {
         let id = new_id();
         let entity = item(&id);
@@ -457,12 +565,14 @@ impl Vault {
         Ok(id)
     }
 
-    pub fn save_note(&self, id: &str, name: &str, body: &str) -> Result<()> {
-        self.save_written(id, "note", name, Some(body.into()), None)
+    /// `base` is the version the edit started from. Returns the version that is
+    /// now current, which is the base of the next edit.
+    pub fn save_note(&self, id: &str, name: &str, body: &str, base: &str) -> Result<String> {
+        self.save_written(id, "note", name, Some(body.into()), None, base)
     }
 
-    pub fn save_secret(&self, id: &str, name: &str, secret: Secret) -> Result<()> {
-        self.save_written(id, "secret", name, None, Some(secret))
+    pub fn save_secret(&self, id: &str, name: &str, secret: Secret, base: &str) -> Result<String> {
+        self.save_written(id, "secret", name, None, Some(secret), base)
     }
 
     fn save_written(
@@ -472,7 +582,8 @@ impl Vault {
         name: &str,
         body: Option<String>,
         secret: Option<Secret>,
-    ) -> Result<()> {
+        base: &str,
+    ) -> Result<String> {
         let row = self.row(id)?;
         if row.kind != kind {
             return Err(Error::NotFound);
@@ -483,8 +594,9 @@ impl Vault {
         if name != row.name {
             sets.push(set(&entity, "name", name));
         }
-        let (versions, current) = self.versions_of(id)?;
-        let previous = versions.iter().find(|v| Some(&v.0) == current.as_ref());
+        let (versions, _) = self.versions_of(id)?;
+        let mut result = base.to_owned();
+        let previous = versions.iter().find(|v| v.0 == base);
         let unchanged = previous.is_some_and(|(_, v, _)| v.body == body && v.secret == secret);
         if !unchanged {
             let at = now();
@@ -492,32 +604,84 @@ impl Vault {
                 previous.filter(|(_, v, device)| *device == self.device && at - v.began < EDIT_RUN);
             let began = continues.map_or(at, |(_, v, _)| v.began);
             let version_id = new_id();
-            let version = written(at, began, body, secret);
+            let mut version = written(at, began, body, secret);
+            // Replacing a version means standing where it stood.
+            (version.parent, version.merged) = match continues {
+                Some((_, v, _)) => (Some(v.parent.clone().unwrap_or_default()), v.merged.clone()),
+                None => (Some(base.to_owned()), Vec::new()),
+            };
             sets.push(set(&entity, format!("v:{version_id}"), json!(version)));
-            sets.push(set(&entity, "current", version_id));
+            sets.push(set(&entity, "current", version_id.as_str()));
+            result = version_id;
             let replaced = continues.map(|v| v.0.clone());
             if let Some(replaced) = &replaced {
                 sets.push(set(&entity, format!("v:{replaced}"), Value::Null));
             }
-            let kept = versions.iter().filter(|v| Some(&v.0) != replaced.as_ref());
-            for (old, ..) in kept.skip(KEPT_VERSIONS - 1) {
+            // History is trimmed from its oldest end. The other side of an
+            // unsettled conflict isn't part of it yet, so it stays.
+            let line = store::ancestry(&versions, base);
+            let unlinked = versions.iter().filter(|v| v.1.parent.is_none()).map(|v| &v.0);
+            let unlinked: Vec<&String> = unlinked.filter(|id| !line.contains(id)).collect();
+            let history = line.iter().chain(unlinked).filter(|id| Some(*id) != replaced.as_ref());
+            let history = history.filter(|id| versions.iter().any(|v| v.0 == **id));
+            for old in history.skip(KEPT_VERSIONS - 1) {
                 sets.push(set(&entity, format!("v:{old}"), Value::Null));
             }
         }
         if sets.is_empty() {
-            return Ok(());
+            return Ok(result);
         }
         sets.push(set(&entity, "modified_at", now()));
-        self.commit(sets)
+        self.commit(sets)?;
+        Ok(result)
     }
 
-    /// Restoring is a normal edit, so the version it replaces stays in history.
+    /// Restoring writes a new version with the old content, so everything that
+    /// came after it stays in history.
     pub fn restore_version(&self, id: &str, version: &str) -> Result<()> {
-        if !self.versions_of(id)?.0.iter().any(|v| v.0 == version) {
-            return Err(Error::NotFound);
+        let (versions, current) = self.versions_of(id)?;
+        let old = versions.iter().find(|v| v.0 == version).ok_or(Error::NotFound)?;
+        if current.as_deref() == Some(version) {
+            return Ok(());
         }
-        let entity = item(id);
-        self.commit(vec![set(&entity, "current", version), set(&entity, "modified_at", now())])
+        self.write_version(id, old.1.clone(), current, Vec::new())
+    }
+
+    fn write_version(
+        &self,
+        id: &str,
+        mut version: Version,
+        parent: Option<String>,
+        merged: Vec<String>,
+    ) -> Result<()> {
+        let at = now();
+        (version.at, version.began) = (at, at);
+        (version.parent, version.merged) = (parent, merged);
+        let (entity, version_id) = (item(id), new_id());
+        self.commit(vec![
+            set(&entity, format!("v:{version_id}"), json!(version)),
+            set(&entity, "current", version_id),
+            set(&entity, "modified_at", at),
+        ])
+    }
+
+    /// Settles one conflicting version. Whichever way it goes, both stay in
+    /// history.
+    pub fn settle(&self, id: &str, other: &str, how: Settle) -> Result<()> {
+        let row = self.row(id)?;
+        let (versions, current) = self.versions_of(id)?;
+        let find = |id: &str| versions.iter().find(|v| v.0 == id).map(|v| v.1.clone());
+        let theirs = find(other).ok_or(Error::NotFound)?;
+        let current = current.ok_or(Error::NotFound)?;
+        let mine = find(&current).ok_or(Error::NotFound)?;
+        if how == Settle::Both {
+            let mut copy = theirs.clone();
+            (copy.parent, copy.merged) = (Some(String::new()), Vec::new());
+            let (_, sets) = self.new_item(&row.kind, &copy_name(&row.name), &row.mime, copy);
+            self.commit(sets)?;
+        }
+        let kept = if how == Settle::Theirs { theirs } else { mine };
+        self.write_version(id, kept, Some(current), vec![other.to_owned()])
     }
 
     // --------------------------------------------------------------- import
@@ -530,6 +694,7 @@ impl Vault {
         collection: Option<&str>,
         progress: &dyn Fn(usize, usize),
     ) -> Result<ImportReport> {
+        self.stop_import.store(false, Ordering::SeqCst);
         let mut files: Vec<(PathBuf, Option<String>)> = Vec::new();
         for path in paths {
             if path.is_dir() {
@@ -554,6 +719,10 @@ impl Vault {
             match self.import_file(path, target.as_deref()) {
                 Ok(id) => report.added.push(id),
                 Err(Error::Locked) => return Err(Error::Locked),
+                Err(_) if self.stop_import.load(Ordering::SeqCst) => {
+                    report.cancelled = true;
+                    break;
+                }
                 Err(error) => {
                     let name = path.file_name().unwrap_or_default().to_string_lossy();
                     report.failed.push((name.into_owned(), error.to_string()));
@@ -562,6 +731,12 @@ impl Vault {
         }
         progress(files.len(), files.len());
         Ok(report)
+    }
+
+    /// Stops a running import, even partway through a large file. Files that
+    /// were already finished stay.
+    pub fn cancel_import(&self) {
+        self.stop_import.store(true, Ordering::SeqCst);
     }
 
     fn import_file(&self, path: &Path, collection: Option<&str>) -> Result<String> {
@@ -575,7 +750,8 @@ impl Vault {
         }
         let mime = media::mime_for(&name);
         let object = new_id();
-        self.write_object(&object, info.len(), &mut BufReader::new(file))?;
+        let mut source = Stoppable(BufReader::new(file), &self.stop_import);
+        self.write_object(&object, info.len(), &mut source)?;
 
         let mut version = written(now(), now(), None, None);
         version.size = info.len();
@@ -687,10 +863,84 @@ impl Vault {
         Ok(out)
     }
 
-    pub(crate) fn thumbnails(&self) -> Result<Vec<String>> {
+    /// What to download when files otherwise stay in the cloud: thumbnails,
+    /// and whatever was asked to be kept here.
+    pub(crate) fn kept_objects(&self) -> Result<Vec<String>> {
         let db = self.db()?;
-        let mut statement = db.prepare("SELECT thumb FROM items WHERE thumb IS NOT NULL")?;
+        let mut statement = db.prepare(
+            "SELECT thumb FROM items WHERE thumb IS NOT NULL
+             UNION SELECT object FROM items WHERE object IS NOT NULL AND (
+                 'item:' || id IN (SELECT entity FROM pins) OR id IN (
+                     SELECT item FROM membership WHERE 'collection:' || collection IN
+                         (SELECT entity FROM pins)))",
+        )?;
         Ok(statement.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Asks for items and collections to be kept on this device, or not. This
+    /// is about the device, so it never syncs.
+    pub fn set_pinned(&self, entities: &[String], pinned: bool) -> Result<()> {
+        let mut db = self.db()?;
+        let tx = db.transaction()?;
+        for entity in entities {
+            let sql = if pinned {
+                "INSERT OR IGNORE INTO pins VALUES (?1)"
+            } else {
+                "DELETE FROM pins WHERE entity = ?1"
+            };
+            tx.execute(sql, [entity])?;
+        }
+        Ok(tx.commit()?)
+    }
+
+    pub fn storage(&self) -> Result<Storage> {
+        let mut storage = Storage::default();
+        for entry in fs::read_dir(self.dir.join("objects"))?.flatten() {
+            storage.files += 1;
+            storage.bytes += entry.metadata().map_or(0, |m| m.len());
+        }
+        let live = self.live_objects()?;
+        storage.elsewhere = live.iter().filter(|o| !self.has_object(o)).count() as u64;
+        Ok(storage)
+    }
+
+    /// Decrypts and authenticates everything stored here, and changes nothing.
+    pub fn check(&self, progress: &dyn Fn(usize, usize)) -> Result<Checkup> {
+        let mut checkup = Checkup::default();
+        {
+            let db = self.db()?;
+            let mut statement = db.prepare("PRAGMA cipher_integrity_check")?;
+            let bad = statement.query_map([], |r| r.get::<_, String>(0))?.count();
+            let fine: String = db.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
+            if bad > 0 || fine != "ok" {
+                checkup.damaged.push("The vault's index".into());
+            }
+        }
+        let live = self.live_objects()?;
+        for (done, object) in live.iter().enumerate() {
+            self.ensure_open()?;
+            progress(done, live.len());
+            if !self.has_object(object) {
+                checkup.elsewhere += 1;
+                continue;
+            }
+            checkup.checked += 1;
+            if let Err(error) = self.open_object(object).and_then(|mut o| o.verify_all()) {
+                if matches!(error, Error::Locked) {
+                    return Err(error);
+                }
+                let owner = self
+                    .db()?
+                    .query_row(
+                        "SELECT name FROM items WHERE object = ?1 OR thumb = ?1",
+                        [object],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                checkup.damaged.push(owner.unwrap_or_else(|| "An earlier version".into()));
+            }
+        }
+        Ok(checkup)
     }
 
     // ---------------------------------------------------------------- reads
@@ -722,6 +972,9 @@ impl Vault {
             trashed_at: row.get("trashed_at")?,
             thumb: row.get("thumb")?,
             cloud,
+            conflict: row.get("conflict")?,
+            expires: row.get("expires")?,
+            pinned: row.get("pinned")?,
             object,
         })
     }
@@ -729,7 +982,7 @@ impl Vault {
     const SELECT: &str = "SELECT *, (
         EXISTS (SELECT 1 FROM dirty WHERE entity = 'item:' || items.id)
         OR (object IS NOT NULL AND object NOT IN (SELECT object FROM uploaded))
-    ) AS pending FROM items";
+    ) AS pending, ('item:' || id IN (SELECT entity FROM pins)) AS pinned FROM items";
 
     pub fn row(&self, id: &str) -> Result<Item> {
         let db = self.db()?;
@@ -755,9 +1008,28 @@ impl Vault {
             values.push(tag.clone().into());
         }
         for word in query.search.to_lowercase().split_whitespace() {
-            sql += " AND search LIKE ? ESCAPE '\\'";
+            sql += " AND (search LIKE ?1 ESCAPE '\\'
+                OR (kind = 'file' AND replace(mime, 'application/', '') LIKE ?1 ESCAPE '\\')
+                OR id IN (SELECT m.item FROM membership m JOIN registers r
+                    ON r.entity = 'collection:' || m.collection AND r.field = 'name'
+                    WHERE lower(json_extract(r.value, '$')) LIKE ?1 ESCAPE '\\'))"
+                .replace("?1", &format!("?{}", values.len() + 1))
+                .as_str();
             let escaped = word.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
             values.push(format!("%{escaped}%").into());
+        }
+        sql += match query.kind.as_deref() {
+            Some("image") => " AND mime LIKE 'image/%'",
+            Some("video") => " AND mime LIKE 'video/%'",
+            Some("audio") => " AND mime LIKE 'audio/%'",
+            Some("pdf") => " AND mime = 'application/pdf'",
+            Some("text") => " AND kind = 'file' AND mime LIKE 'text/%'",
+            Some("note") => " AND kind = 'note'",
+            Some("secret") => " AND kind = 'secret'",
+            _ => "",
+        };
+        if let Some(days) = query.days {
+            sql += &format!(" AND created_at > {}", now() - i64::from(days) * 86_400_000);
         }
         let column = match query.sort.as_str() {
             "name" => "name COLLATE NOCASE",
@@ -776,13 +1048,29 @@ impl Vault {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// How many items have changes the cloud hasn't seen.
+    pub fn waiting(&self) -> Result<u64> {
+        let sql = format!("SELECT count(*) FROM ({}) WHERE pending", Self::SELECT);
+        let count: i64 = self.db()?.prepare_cached(&sql)?.query_row([], |r| r.get(0))?;
+        Ok(count as u64)
+    }
+
     pub fn overview(&self) -> Result<Overview> {
         let name = self.name()?;
         let db = self.db()?;
         let mut counts = BTreeMap::new();
-        for view in
-            ["all", "media", "documents", "notes", "secrets", "favorites", "recent", "trash"]
-        {
+        for view in [
+            "all",
+            "media",
+            "documents",
+            "notes",
+            "secrets",
+            "favorites",
+            "recent",
+            "trash",
+            "conflicts",
+            "expiring",
+        ] {
             let clause = view_clause(view).replace(":since", &(now() - RECENT).to_string());
             let count: i64 = db
                 .prepare_cached(&format!("SELECT count(*) FROM items WHERE {clause}"))?
@@ -792,14 +1080,20 @@ impl Vault {
         let mut statement = db.prepare_cached(
             "SELECT substr(r.entity, 12), json_extract(r.value, '$'),
                     (SELECT count(*) FROM membership m JOIN items i ON i.id = m.item
-                     WHERE m.collection = substr(r.entity, 12) AND i.trashed_at IS NULL)
+                     WHERE m.collection = substr(r.entity, 12) AND i.trashed_at IS NULL),
+                    r.entity IN (SELECT entity FROM pins)
              FROM registers r WHERE r.entity LIKE 'collection:%' AND r.field = 'name'
              ORDER BY 2 COLLATE NOCASE",
         )?;
         let collections = statement
             .query_map([], |r| {
                 let count: i64 = r.get(2)?;
-                Ok(Collection { id: r.get(0)?, name: r.get(1)?, count: count as u64 })
+                Ok(Collection {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    count: count as u64,
+                    pinned: r.get(3)?,
+                })
             })?
             .collect::<rusqlite::Result<_>>()?;
         let mut statement = db.prepare_cached(
@@ -831,6 +1125,20 @@ impl Vault {
             }
         }
         let body = shown.and_then(|v| v.body.clone());
+        let others = current.as_ref().map(|c| store::conflicts(&versions, c)).unwrap_or_default();
+        let conflicts = versions
+            .iter()
+            .filter(|v| others.contains(&v.0))
+            .map(|(id, v, _)| Conflict {
+                version: id.clone(),
+                at: v.at,
+                body: v.body.clone(),
+                differs: differing(shown.and_then(|s| s.secret.as_ref()), v.secret.as_ref()),
+            })
+            .collect();
+        // Something attached may have been deleted since.
+        let attached = secret.as_ref().map(|s| s.attachments.clone()).unwrap_or_default();
+        let attachments = attached.iter().filter_map(|id| self.row(id).ok()).collect();
         let db = self.db()?;
         let note = store::register(&db, &item(id), "note")?;
         let note = note.and_then(|r| r.0.as_str().map(str::to_owned)).unwrap_or_default();
@@ -844,6 +1152,9 @@ impl Vault {
             body,
             secret,
             collections,
+            conflicts,
+            attachments,
+            version: current.clone(),
             versions: versions
                 .iter()
                 .map(|(id, v, _)| VersionInfo {
@@ -908,9 +1219,12 @@ impl Vault {
                 Box::new(std::io::Cursor::new(body.into_bytes()))
             }
             "secret" => {
-                let fields = self.secret(id)?.fields;
-                let lines: String =
+                let Secret { fields, expires, .. } = self.secret(id)?;
+                let mut lines: String =
                     fields.iter().map(|f| format!("{}: {}\n", f.label, f.value)).collect();
+                if let Some(date) = expires {
+                    lines += &format!("Expires: {date}\n");
+                }
                 Box::new(std::io::Cursor::new(lines.into_bytes()))
             }
             _ => Box::new(self.open_object(&row.object.ok_or(Error::NotFound)?)?),
@@ -925,10 +1239,55 @@ impl Vault {
     }
 }
 
+/// A reader that fails as soon as someone presses Cancel.
+struct Stoppable<'a, R>(R, &'a AtomicBool);
+
+impl<R: Read> Read for Stoppable<'_, R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        if self.1.load(Ordering::SeqCst) {
+            return Err(std::io::Error::other("cancelled"));
+        }
+        self.0.read(buffer)
+    }
+}
+
+/// "Plan.pdf" becomes "Plan copy.pdf".
+fn copy_name(name: &str) -> String {
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && ext.len() <= 8 && !ext.contains(' ') => {
+            format!("{stem} copy.{ext}")
+        }
+        _ => format!("{name} copy"),
+    }
+}
+
+/// Two field lists compared by label, without giving any value away.
+fn differing(a: Option<&Secret>, b: Option<&Secret>) -> Vec<String> {
+    let (Some(a), Some(b)) = (a, b) else { return Vec::new() };
+    let mut out = Vec::new();
+    for field in a.fields.iter().chain(&b.fields) {
+        let value =
+            |s: &Secret| s.fields.iter().find(|f| f.label == field.label).map(|f| f.value.clone());
+        if value(a) != value(b) && !out.contains(&field.label) {
+            out.push(field.label.clone());
+        }
+    }
+    out
+}
+
 fn written(at: i64, began: i64, body: Option<String>, secret: Option<Secret>) -> Version {
     let size = body.as_ref().map_or(0, String::len)
         + secret.iter().flat_map(|s| &s.fields).map(|f| f.value.len()).sum::<usize>();
-    Version { at, began, size: size as u64, object: None, body, secret }
+    Version {
+        at,
+        began,
+        size: size as u64,
+        object: None,
+        body,
+        secret,
+        parent: Some(String::new()),
+        merged: vec![],
+    }
 }
 
 /// Regular, visible files under a folder. Symlinks are not followed.
@@ -949,7 +1308,7 @@ fn walk(dir: &Path, found: &mut Vec<PathBuf>, depth: usize) {
 }
 
 /// Item names can come from another device, so they never become paths as-is.
-fn safe_file_name(name: &str) -> String {
+pub(crate) fn safe_file_name(name: &str) -> String {
     let cleaned: String = name
         .chars()
         .map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { '-' } else { c })
@@ -1002,6 +1361,12 @@ pub(crate) mod tests {
         vault.list(&Query { search: words.into(), ..Query::default() }).unwrap().len()
     }
 
+    /// Saves on top of whatever is current, as an up-to-date editor would.
+    pub fn save(vault: &Vault, id: &str, body: &str) -> String {
+        let detail = vault.detail(id).unwrap();
+        vault.save_note(id, &detail.item.name, body, &detail.version.unwrap()).unwrap()
+    }
+
     fn login() -> Secret {
         let field = |label: &str, value: &str, concealed| SecretField {
             label: label.into(),
@@ -1011,6 +1376,7 @@ pub(crate) mod tests {
         Secret {
             template: "login".into(),
             fields: vec![field("Username", "robin", false), field("Password", "hunter2", true)],
+            ..Secret::default()
         }
     }
     use crate::store::SecretField;
@@ -1142,8 +1508,8 @@ pub(crate) mod tests {
     fn history_keeps_real_edits_and_folds_rapid_ones() {
         let (_dir, vault, _) = vault();
         let id = vault.create_note("Draft", "one", None).unwrap();
-        vault.save_note(&id, "Draft", "one two").unwrap();
-        vault.save_note(&id, "Draft", "one two").unwrap();
+        let base = save(&vault, &id, "one two");
+        assert_eq!(save(&vault, &id, "one two"), base, "nothing new to save");
         assert_eq!(vault.detail(&id).unwrap().versions.len(), 1, "one run of typing");
 
         for n in 0..25 {
@@ -1153,7 +1519,7 @@ pub(crate) mod tests {
                 versions.into_iter().find(|v| Some(&v.0) == current.as_ref()).unwrap();
             v.began -= EDIT_RUN + 1;
             vault.commit(vec![set(&item(&id), format!("v:{vid}"), json!(v))]).unwrap();
-            vault.save_note(&id, "Draft", &format!("edit {n}")).unwrap();
+            save(&vault, &id, &format!("edit {n}"));
         }
         let detail = vault.detail(&id).unwrap();
         assert_eq!(detail.versions.len(), KEPT_VERSIONS);
@@ -1161,7 +1527,168 @@ pub(crate) mod tests {
         let old = detail.versions.iter().find(|v| !v.current).unwrap().id.clone();
         vault.restore_version(&id, &old).unwrap();
         assert_ne!(vault.detail(&id).unwrap().body.as_deref(), Some("edit 24"));
-        assert_eq!(vault.detail(&id).unwrap().versions.len(), KEPT_VERSIONS);
+        let detail = vault.detail(&id).unwrap();
+        assert_eq!(detail.versions.len(), KEPT_VERSIONS + 1, "going back is itself a version");
+        assert!(detail.conflicts.is_empty() && !detail.item.conflict);
+    }
+
+    #[test]
+    fn an_edit_that_arrives_while_typing_is_never_replaced() {
+        let (_dir, vault, _) = vault();
+        let id = vault.create_note("Plan", "start", None).unwrap();
+        let base = vault.detail(&id).unwrap().version.unwrap();
+        // Another device's edit lands while the editor still shows `base`.
+        let mut arrived = written(now(), now(), Some("from elsewhere".into()), None);
+        arrived.parent = Some(base.clone());
+        vault
+            .commit(vec![
+                set(&item(&id), "v:0123456789abcdef0123456789abcdef", json!(arrived)),
+                set(&item(&id), "current", "0123456789abcdef0123456789abcdef"),
+            ])
+            .unwrap();
+        let mine = vault.save_note(&id, "Plan", "typed here", &base).unwrap();
+        // Typing on doesn't make the question go away.
+        vault.save_note(&id, "Plan", "typed here, more", &mine).unwrap();
+        let detail = vault.detail(&id).unwrap();
+        assert!(detail.item.conflict);
+        assert_eq!(view(&vault, "conflicts").len(), 1);
+        assert_eq!(detail.body.as_deref(), Some("typed here, more"));
+        assert_eq!(detail.conflicts[0].body.as_deref(), Some("from elsewhere"));
+
+        vault.settle(&id, &detail.conflicts[0].version, Settle::Both).unwrap();
+        let detail = vault.detail(&id).unwrap();
+        assert!(!detail.item.conflict && detail.body.as_deref() == Some("typed here, more"));
+        let copy = view(&vault, "notes").into_iter().find(|i| i.id != id).unwrap();
+        assert_eq!((copy.name.as_str(), copy.excerpt.as_str()), ("Plan copy", "from elsewhere"));
+    }
+
+    #[test]
+    fn copies_are_independent() {
+        let (dir, vault, _) = vault();
+        let path = dir.path().join("deed.bin");
+        fs::write(&path, [5; 3000]).unwrap();
+        let folder = vault.create_collection("Papers").unwrap();
+        let id = vault.import(&[path], Some(&folder), &|_, _| {}).unwrap().added.remove(0);
+        let copy = vault.duplicate(std::slice::from_ref(&id)).unwrap().remove(0);
+        vault.trash(std::slice::from_ref(&id)).unwrap();
+        vault.empty_trash().unwrap();
+        assert_eq!(vault.row(&copy).unwrap().name, "deed copy.bin");
+        assert_eq!(vault.detail(&copy).unwrap().collections, [folder]);
+        assert_eq!(fs::read(vault.export(&copy, dir.path()).unwrap()).unwrap(), [5; 3000]);
+        assert_eq!(copy_name("v1.2 final notes"), "v1.2 final notes copy");
+    }
+
+    #[test]
+    fn filters_expiry_and_search_by_type_or_collection() {
+        let (dir, vault, _) = vault();
+        let paths: Vec<PathBuf> =
+            ["a.pdf", "b.mp3", "c.txt"].iter().map(|n| dir.path().join(n)).collect();
+        paths.iter().for_each(|p| fs::write(p, b"x").unwrap());
+        let folder = vault.create_collection("Paperwork").unwrap();
+        vault.import(&paths[..1], Some(&folder), &|_, _| {}).unwrap();
+        vault.import(&paths[1..], None, &|_, _| {}).unwrap();
+        let soon = Secret { expires: Some("2020-01-31".into()), ..login() };
+        vault.create_secret("Old card", soon, None).unwrap();
+        let later = Secret { expires: Some("2999-01-31".into()), ..login() };
+        vault.create_secret("New card", later, None).unwrap();
+        for (kind, count) in [("pdf", 1), ("audio", 1), ("text", 1), ("secret", 2), ("image", 0)] {
+            let query = Query { kind: Some(kind.into()), days: Some(7), ..Query::default() };
+            assert_eq!(vault.list(&query).unwrap().len(), count, "{kind}");
+        }
+        assert_eq!(view(&vault, "expiring")[0].name, "Old card");
+        assert_eq!(vault.overview().unwrap().counts["expiring"], 1);
+        assert_eq!((search(&vault, "paperwork"), search(&vault, "audio")), (1, 1));
+        assert_eq!(search(&vault, "application"), 0);
+    }
+
+    #[test]
+    fn a_checkup_finds_exactly_what_is_damaged() {
+        let (dir, vault, _) = vault();
+        let paths: Vec<PathBuf> = ["good.bin", "bad.bin"].map(|n| dir.path().join(n)).into();
+        paths.iter().for_each(|p| fs::write(p, [1; 5000]).unwrap());
+        let ids = vault.import(&paths, None, &|_, _| {}).unwrap().added;
+        assert!(vault.check(&|_, _| {}).unwrap().damaged.is_empty());
+        let path = vault.object_path(&vault.row(&ids[1]).unwrap().object.unwrap());
+        let mut bytes = fs::read(&path).unwrap();
+        bytes[200] ^= 1;
+        fs::write(&path, bytes).unwrap();
+        let checkup = vault.check(&|_, _| {}).unwrap();
+        assert_eq!((checkup.checked, checkup.damaged), (2, vec!["bad.bin".to_owned()]));
+    }
+
+    #[test]
+    fn an_import_can_be_stopped_and_leaves_nothing_half_done() {
+        let (dir, vault, _) = vault();
+        let paths: Vec<PathBuf> = (0..4).map(|n| dir.path().join(format!("{n}.bin"))).collect();
+        paths.iter().for_each(|p| fs::write(p, [1; 5000]).unwrap());
+        let stop = |done, _| {
+            if done == 2 {
+                vault.cancel_import();
+            }
+        };
+        let report = vault.import(&paths, None, &stop).unwrap();
+        assert_eq!((report.added.len(), report.failed.len(), report.cancelled), (2, 0, true));
+        assert_eq!(vault.storage().unwrap().files, 2);
+        assert!(!vault.import(&paths, None, &|_, _| {}).unwrap().cancelled);
+    }
+
+    #[test]
+    fn a_vault_from_the_first_release_is_upgraded_in_place() {
+        let (_dir, vault, _) = vault();
+        vault.create_note("Kept", "body", None).unwrap();
+        vault
+            .db()
+            .unwrap()
+            .execute_batch(
+                "ALTER TABLE items DROP COLUMN conflict; ALTER TABLE items DROP COLUMN expires;
+                 DROP TABLE pins; PRAGMA user_version = 1;",
+            )
+            .unwrap();
+        let (path, header) = (vault.dir.clone(), vault.header());
+        let keys = header.unlock_with_master(vault.keys.master().clone()).unwrap();
+        drop(vault);
+        let vault = Vault::open(&path, header, keys).unwrap();
+        vault.set_pinned(&["item:x".into()], true).unwrap();
+        assert_eq!(view(&vault, "notes")[0].name, "Kept");
+    }
+
+    #[test]
+    fn a_damaged_index_is_refused() {
+        let (_dir, vault, _) = vault();
+        let (path, header) = (vault.dir.clone(), vault.header());
+        let keys = header.unlock_with_master(vault.keys.master().clone()).unwrap();
+        drop(vault);
+        let mut bytes = fs::read(path.join("index.db")).unwrap();
+        bytes[100] ^= 1;
+        fs::write(path.join("index.db"), bytes).unwrap();
+        assert!(Vault::open(&path, header, keys).is_err());
+    }
+
+    /// A disk that fills up after a while.
+    struct Full(usize);
+    impl Write for Full {
+        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+            if self.0 < data.len() {
+                return Err(std::io::ErrorKind::StorageFull.into());
+            }
+            self.0 -= data.len();
+            Ok(data.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_full_disk_is_an_error_and_not_a_broken_file() {
+        let (_dir, vault, _) = vault();
+        let id = new_id();
+        let result = vault.receive_object(&id, |_| {
+            let mut disk = Full(1000);
+            crypto::encrypt(vault.keys(), Kind::Object, &id, 9000, &mut &[1; 9000][..], &mut disk)
+        });
+        assert!(matches!(result, Err(Error::Io(_))));
+        assert!(!vault.has_object(&id) && vault.storage().unwrap().files == 0);
     }
 
     #[test]

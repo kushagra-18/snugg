@@ -1,6 +1,6 @@
 //! Google Drive as a remote, limited to files Snugg itself created.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Read, SeekFrom, Write};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,6 +20,8 @@ const SMALL: u64 = 4 * 1024 * 1024;
 /// Must be a multiple of 256 KiB.
 const PART: u64 = 8 * 1024 * 1024;
 const ATTEMPTS: u32 = 5;
+/// Even with a working change feed, look at everything once a day.
+const RELIST_AFTER: i64 = 24 * 60 * 60 * 1000;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Account {
@@ -33,6 +35,45 @@ struct DriveFile {
     id: String,
     #[serde(default)]
     name: String,
+}
+
+/// What Drive held at some moment, and the token that asks what changed since.
+#[derive(Default, Serialize, Deserialize)]
+struct Known {
+    token: String,
+    /// When everything was last listed in full, in Unix milliseconds.
+    full_at: i64,
+    /// File id to name and kind.
+    files: BTreeMap<String, (String, String)>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChangeList {
+    #[serde(default)]
+    changes: Vec<Change>,
+    next_page_token: Option<String>,
+    new_start_page_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Change {
+    file_id: Option<String>,
+    #[serde(default)]
+    removed: bool,
+    file: Option<ChangedFile>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChangedFile {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    trashed: bool,
+    #[serde(default)]
+    app_properties: HashMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -430,34 +471,107 @@ impl Drive {
     }
 }
 
-impl Remote for Drive {
-    fn list(&self) -> Result<Listing> {
-        let query = format!(
-            "appProperties has {{ key='vault' and value='{}' }} and mimeType != '{FOLDER}' \
-             and trashed = false",
-            self.vault_id
-        );
-        let mut listing = Listing::default();
-        let mut files: HashMap<String, Vec<String>> = HashMap::new();
-        for area in Area::ALL {
-            let scoped = format!(
-                "{query} and appProperties has {{ key='snugg' and value='{}' }}",
-                area.folder()
+impl Drive {
+    fn everything(&self) -> Result<Known> {
+        // Taken first, so nothing that happens while listing is missed.
+        let mut response = self.api.get(&self.api.url("/changes/startPageToken", &[])?)?;
+        let start: Value = response.body_mut().read_json().map_err(offline)?;
+        let mut known = Known {
+            token: start["startPageToken"].as_str().unwrap_or_default().to_owned(),
+            full_at: crate::vault::now(),
+            files: BTreeMap::new(),
+        };
+        for kind in ["header", "objects", "operations", "snapshots"] {
+            let query = format!(
+                "appProperties has {{ key='vault' and value='{}' }} and mimeType != '{FOLDER}' \
+                 and trashed = false and appProperties has {{ key='snugg' and value='{kind}' }}",
+                self.vault_id
             );
-            for file in self.api.find(&scoped)? {
-                if let Some(id) = file.name.strip_suffix(".enc").filter(|id| is_id(id)) {
-                    listing.area(area).insert(id.to_owned());
-                    files.entry(file.name).or_default().push(file.id);
-                }
+            for file in self.api.find(&query)? {
+                known.files.insert(file.id, (file.name, kind.to_owned()));
             }
         }
-        let header = format!("{query} and appProperties has {{ key='snugg' and value='header' }}");
-        for file in self.api.find(&header)? {
-            listing.header = true;
-            files.entry(HEADER.into()).or_default().push(file.id);
+        Ok(known)
+    }
+
+    /// Applies everything that happened since the cursor was made.
+    fn catch_up(&self, mut known: Known) -> Result<Known> {
+        loop {
+            let url = self.api.url(
+                "/changes",
+                &[
+                    ("pageToken", known.token.as_str()),
+                    ("pageSize", "1000"),
+                    ("spaces", "drive"),
+                    ("includeRemoved", "true"),
+                    (
+                        "fields",
+                        "nextPageToken,newStartPageToken,\
+                         changes(fileId,removed,file(name,trashed,appProperties))",
+                    ),
+                ],
+            )?;
+            let mut response = self.api.get(&url)?;
+            let page: ChangeList =
+                response.body_mut().with_config().limit(64 << 20).read_json().map_err(offline)?;
+            for change in page.changes {
+                let Some(id) = change.file_id else { continue };
+                let file = change.file.filter(|f| !change.removed && !f.trashed);
+                match file {
+                    Some(f) if f.app_properties.get("vault") == Some(&self.vault_id) => {
+                        let kind = f.app_properties.get("snugg").cloned().unwrap_or_default();
+                        known.files.insert(id, (f.name, kind));
+                    }
+                    _ => drop(known.files.remove(&id)),
+                }
+            }
+            match (page.next_page_token, page.new_start_page_token) {
+                (Some(next), _) => known.token = next,
+                (None, Some(start)) => {
+                    known.token = start;
+                    return Ok(known);
+                }
+                (None, None) => return Err(Error::Remote("the change list ended early".into())),
+            }
+        }
+    }
+
+    fn listing(&self, known: &Known) -> Listing {
+        let mut listing = Listing::default();
+        let mut files: HashMap<String, Vec<String>> = HashMap::new();
+        for (file, (name, kind)) in &known.files {
+            if kind == "header" {
+                listing.header = true;
+                files.entry(HEADER.into()).or_default().push(file.clone());
+            } else if let Some(area) = Area::ALL.into_iter().find(|a| a.folder() == kind)
+                && let Some(id) = name.strip_suffix(".enc").filter(|id| is_id(id))
+            {
+                listing.area(area).insert(id.to_owned());
+                files.entry(name.clone()).or_default().push(file.clone());
+            }
         }
         *self.lock(&self.files) = files;
-        Ok(listing)
+        listing
+    }
+}
+
+impl Remote for Drive {
+    fn list(&self) -> Result<Listing> {
+        Ok(self.listing(&self.everything()?))
+    }
+
+    fn list_from(&self, cursor: Option<&str>) -> Result<(Listing, Option<String>)> {
+        let known = cursor
+            .and_then(|c| serde_json::from_str::<Known>(c).ok())
+            .filter(|k| !k.token.is_empty() && crate::vault::now() - k.full_at < RELIST_AFTER);
+        let known = match known.map(|k| self.catch_up(k)) {
+            Some(Ok(known)) => known,
+            // The token has expired or belongs to another account. Start over.
+            Some(Err(Error::NotFound | Error::Remote(_))) | None => self.everything()?,
+            Some(Err(error)) => return Err(error),
+        };
+        let cursor = serde_json::to_string(&known)?;
+        Ok((self.listing(&known), Some(cursor)))
     }
 
     fn read_header(&self) -> Result<Vec<u8>> {

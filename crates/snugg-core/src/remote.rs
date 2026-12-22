@@ -52,6 +52,12 @@ impl<T: Read + Seek> Source for T {}
 /// One vault's remote storage.
 pub trait Remote: Send + Sync {
     fn list(&self) -> Result<Listing>;
+    /// Like `list`, but may ask only for what changed since an earlier call.
+    /// The cursor is that call's second value, and means something only to the
+    /// remote that returned it.
+    fn list_from(&self, _cursor: Option<&str>) -> Result<(Listing, Option<String>)> {
+        Ok((self.list()?, None))
+    }
     fn read_header(&self) -> Result<Vec<u8>>;
     fn write_header(&self, bytes: &[u8]) -> Result<()>;
     /// Returns `Error::NotFound` when another device has already removed it.
@@ -69,6 +75,12 @@ pub struct Folder {
 impl Folder {
     pub fn new(root: &Path, vault_id: &str) -> Self {
         Self { dir: Self::vaults(root).join(vault_id) }
+    }
+
+    /// One vault's own folder, wherever it is. The app keeps its objects in the
+    /// same layout, so this reads those too.
+    pub fn at(dir: &Path) -> Self {
+        Self { dir: dir.to_owned() }
     }
 
     fn vaults(root: &Path) -> PathBuf {

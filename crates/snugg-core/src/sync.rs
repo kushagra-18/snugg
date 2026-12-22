@@ -64,7 +64,7 @@ pub fn disable(vault: &Vault) -> Result<()> {
     let mut db = vault.db()?;
     let tx = db.transaction()?;
     tx.execute_batch(
-        "DELETE FROM meta WHERE key IN ('sync', 'needs_snapshot', 'last_synced');
+        "DELETE FROM meta WHERE key IN ('sync', 'needs_snapshot', 'last_synced', 'cursor');
          DELETE FROM outbox; DELETE FROM dirty; DELETE FROM uploaded; DELETE FROM merged;",
     )?;
     Ok(tx.commit()?)
@@ -78,7 +78,11 @@ pub fn sync(
 ) -> Result<Report> {
     let mut report = Report::default();
     progress(Progress { phase: Phase::Checking, done: 0, total: 0 });
-    let mut listing = remote.list()?;
+    let cursor = store::meta(&*vault.db()?, "cursor")?;
+    let (mut listing, cursor) = remote.list_from(cursor.as_deref())?;
+    if let Some(cursor) = cursor {
+        store::set_meta(&*vault.db()?, "cursor", &cursor)?;
+    }
 
     if listing.header {
         reconcile_header(vault, remote)?;
@@ -362,7 +366,7 @@ fn receive_objects(
     report: &mut Report,
     progress: &dyn Fn(Progress),
 ) -> Result<()> {
-    let wanted = if keep_everything { vault.live_objects()? } else { vault.thumbnails()? };
+    let wanted = if keep_everything { vault.live_objects()? } else { vault.kept_objects()? };
     let queue: Vec<&String> =
         wanted.iter().filter(|o| listing.objects.contains(*o) && !vault.has_object(o)).collect();
     for (done, object) in queue.iter().enumerate() {
@@ -387,6 +391,31 @@ pub fn fetch(vault: &Vault, remote: &dyn Remote, object: &str) -> Result<()> {
         return Ok(());
     }
     vault.receive_object(object, |sink| remote.download(Area::Objects, object, sink))
+}
+
+/// Removes local copies of files the remote has right now, and returns how many
+/// bytes that freed. Anything not found there, or asked to be kept, stays.
+pub fn free_up(vault: &Vault, remote: &dyn Remote, only: Option<&[String]>) -> Result<u64> {
+    let stored = remote.list()?.objects;
+    let kept: HashSet<String> = vault.kept_objects()?.into_iter().collect();
+    let candidates = match only {
+        None => vault.live_objects()?,
+        Some(ids) => {
+            let rows = ids.iter().map(|id| Ok(vault.row(id)?.object));
+            rows.collect::<Result<Vec<_>>>()?.into_iter().flatten().collect()
+        }
+    };
+    let mut freed = 0;
+    for object in candidates {
+        if !stored.contains(&object) || kept.contains(&object) || !vault.has_object(&object) {
+            continue;
+        }
+        let path = vault.object_path(&object);
+        let size = std::fs::metadata(&path)?.len();
+        std::fs::remove_file(&path)?;
+        freed += size;
+    }
+    Ok(freed)
 }
 
 /// Writes a complete, self-contained encrypted copy without affecting the
@@ -426,6 +455,13 @@ pub fn back_up(vault: &Vault, target: &dyn Remote, progress: &dyn Fn(Progress)) 
         target.delete(Area::Objects, old)?;
     }
     Ok(absent)
+}
+
+/// Reads names, notes and structure from a copy, without its files.
+pub fn read_state(vault: &Vault, source: &dyn Remote) -> Result<Report> {
+    let mut report = Report::default();
+    receive_state(vault, source, &source.list()?, &mut report, &|_| {})?;
+    Ok(report)
 }
 
 /// Fills a freshly installed vault from a backup folder.
@@ -525,8 +561,8 @@ mod tests {
         a.sync(&remote);
         b.sync(&remote);
 
-        a.vault.save_note(&note, "Plan", "edited by a").unwrap();
-        b.vault.save_note(&note, "Plan", "edited by b").unwrap();
+        fixtures::save(&a.vault, &note, "edited by a");
+        fixtures::save(&b.vault, &note, "edited by b");
         b.vault.update(&note, Patch { tags: Some(vec!["b".into()]), ..Patch::default() }).unwrap();
         a.vault.set_favorite(std::slice::from_ref(&note), true).unwrap();
         for device in [&a, &b, &a, &b] {
@@ -544,6 +580,14 @@ mod tests {
         for text in ["edited by a", "edited by b"] {
             assert!(bodies.iter().any(|body| body == text), "{text} survives in history");
         }
+        // Both devices ask, and settling it on one settles it on the other.
+        assert!(detail.item.conflict && b.vault.row(&note).unwrap().conflict);
+        let other = &detail.conflicts[0];
+        a.vault.settle(&note, &other.version, crate::vault::Settle::Theirs).unwrap();
+        a.sync(&remote);
+        b.sync(&remote);
+        assert!(!b.vault.row(&note).unwrap().conflict);
+        assert_eq!(b.vault.detail(&note).unwrap().body, other.body);
     }
 
     #[test]
@@ -738,6 +782,135 @@ mod tests {
         assert_eq!(original.state(), copy.state());
         assert_eq!(exported(&copy, &file), [9; 70_000]);
         assert!(!enabled(&copy.vault).unwrap());
+    }
+
+    #[test]
+    fn only_files_the_cloud_holds_are_freed() {
+        let (_cloud, remote, a, _b) = pair();
+        let kept = add_file(&a, "kept.bin", &[1; 9000]);
+        let freed = add_file(&a, "freed.bin", &[2; 9000]);
+        a.vault.set_pinned(&[format!("item:{kept}")], true).unwrap();
+        assert_eq!(free_up(&a.vault, &remote, None).unwrap(), 0, "nothing is uploaded yet");
+        a.sync(&remote);
+        assert!(free_up(&a.vault, &remote, None).unwrap() > 9000);
+        assert_eq!(a.vault.row(&freed).unwrap().cloud, CloudState::CloudOnly);
+        assert_eq!(a.vault.row(&kept).unwrap().cloud, CloudState::Synced);
+        // Pinning its collection brings it back, without "keep everything".
+        let folder = a.vault.create_collection("Offline").unwrap();
+        a.vault.set_membership(std::slice::from_ref(&freed), &folder, true).unwrap();
+        a.vault.set_pinned(&[format!("collection:{folder}")], true).unwrap();
+        sync(&a.vault, &remote, false, &|_| {}).unwrap();
+        assert_eq!(exported(&a, &freed), [2; 9000]);
+    }
+
+    /// A cloud that fails, reorders and repeats itself on a repeatable schedule.
+    struct Unreliable<'a> {
+        folder: &'a Folder,
+        dice: Mutex<u64>,
+        one_in: u64,
+    }
+
+    impl Unreliable<'_> {
+        fn roll(&self, sides: u64) -> u64 {
+            // xorshift: small, and the same every time for the same seed.
+            let mut state = self.dice.lock().unwrap();
+            *state ^= *state << 13;
+            *state ^= *state >> 7;
+            *state ^= *state << 17;
+            *state % sides
+        }
+        fn maybe_fail(&self) -> Result<()> {
+            if self.one_in == 0 || self.roll(self.one_in) > 0 {
+                return Ok(());
+            }
+            Err(match self.roll(3) {
+                0 => Error::Offline,
+                1 => Error::AuthExpired,
+                _ => Error::QuotaExceeded,
+            })
+        }
+    }
+
+    impl Remote for Unreliable<'_> {
+        fn list(&self) -> Result<Listing> {
+            self.maybe_fail()?;
+            self.folder.list()
+        }
+        fn read_header(&self) -> Result<Vec<u8>> {
+            self.folder.read_header()
+        }
+        fn write_header(&self, bytes: &[u8]) -> Result<()> {
+            self.maybe_fail()?;
+            self.folder.write_header(bytes)
+        }
+        fn download(&self, area: Area, id: &str, sink: &mut dyn std::io::Write) -> Result<()> {
+            if let Err(error) = self.maybe_fail() {
+                sink.write_all(b"only the beginn")?;
+                return Err(error);
+            }
+            self.folder.download(area, id, sink)
+        }
+        fn upload(
+            &self,
+            area: Area,
+            id: &str,
+            source: &mut dyn crate::remote::Source,
+            len: u64,
+        ) -> Result<()> {
+            self.maybe_fail()?;
+            self.folder.upload(area, id, source, len)?;
+            // Sometimes it arrives but the confirmation doesn't.
+            self.maybe_fail()
+        }
+        fn delete(&self, area: Area, id: &str) -> Result<()> {
+            self.maybe_fail()?;
+            self.folder.delete(area, id)
+        }
+    }
+
+    #[test]
+    fn devices_agree_after_any_amount_of_trouble() {
+        for seed in 1..=6u64 {
+            let (_cloud, remote, a, b) = pair();
+            let c = join(&a.vault, &remote);
+            c.sync(&remote);
+            let devices = [&a, &b, &c];
+            let mut cloud =
+                Unreliable { folder: &remote, dice: Mutex::new(seed * 0x9E37_79B9), one_in: 6 };
+            let mut written: Vec<String> = Vec::new();
+            for step in 0..60 {
+                let device = devices[cloud.roll(3) as usize];
+                let notes = device.vault.list(&Query::default()).unwrap();
+                let pick = notes.get(cloud.roll(notes.len().max(1) as u64) as usize);
+                match (cloud.roll(8), pick) {
+                    (0..=1, _) | (_, None) => {
+                        let text = format!("note {seed}-{step}");
+                        device.vault.create_note(&text, &text, None).unwrap();
+                        written.push(text);
+                    }
+                    (2..=3, Some(note)) if note.kind == "note" => {
+                        fixtures::save(&device.vault, &note.id, &format!("edit {seed}-{step}"));
+                    }
+                    (4, _) => drop(add_file(device, &format!("{step}.bin"), &[step as u8; 600])),
+                    (5, Some(note)) => {
+                        device.vault.set_favorite(std::slice::from_ref(&note.id), true).unwrap();
+                    }
+                    _ => drop(sync(&device.vault, &cloud, true, &|_| {})),
+                }
+            }
+            cloud.one_in = 0;
+            for device in devices.iter().chain(&devices).chain(&devices) {
+                sync(&device.vault, &cloud, true, &|_| {}).unwrap();
+            }
+            assert_eq!(a.state(), b.state(), "seed {seed}");
+            assert_eq!(a.state(), c.state(), "seed {seed}");
+            let names = a.names();
+            assert!(written.iter().all(|n| names.contains(n)), "seed {seed} lost a note");
+            for item in a.vault.list(&Query::default()).unwrap() {
+                assert_ne!(item.cloud, CloudState::CloudOnly, "seed {seed}: {}", item.name);
+            }
+            assert!(c.vault.check(&|_, _| {}).unwrap().damaged.is_empty());
+        }
     }
 
     fn remote_counts(remote: &Folder) -> (usize, usize) {

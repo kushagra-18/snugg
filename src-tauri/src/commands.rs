@@ -12,7 +12,9 @@ use snugg_core::library::KnownVault;
 use snugg_core::remote::Folder;
 use snugg_core::store::Secret;
 use snugg_core::sync::{self, Progress};
-use snugg_core::vault::{ImportReport, Item, ItemDetail, Overview, Patch, Query};
+use snugg_core::vault::{
+    Checkup, ImportReport, Item, ItemDetail, Overview, Patch, Query, Settle, Storage,
+};
 use snugg_core::{Error, Result, Vault};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -21,7 +23,7 @@ use zeroize::Zeroizing;
 
 use crate::device;
 use crate::failure::Outcome;
-use crate::state::{App, Found, SyncStatus, google_client, lock};
+use crate::state::{Activity, App, Found, SyncStatus, google_client, lock};
 
 type Hidden = Zeroizing<String>;
 
@@ -49,6 +51,9 @@ fn change<T>(app: &App, work: impl FnOnce(&Vault) -> Result<T>) -> Outcome<T> {
 
 // ------------------------------------------------------------------ start
 
+/// Set by whoever publishes a build, as `https://github.com/owner/name`.
+pub const REPOSITORY: Option<&str> = option_env!("SNUGG_REPOSITORY");
+
 #[derive(Serialize)]
 pub struct Launch {
     vaults: Vec<KnownVault>,
@@ -56,6 +61,9 @@ pub struct Launch {
     open: Option<String>,
     platform: &'static str,
     version: &'static str,
+    /// Where this build came from, when it was built to know.
+    repository: Option<&'static str>,
+    updates: bool,
     preferences: Preferences,
 }
 
@@ -67,6 +75,8 @@ pub fn launch(app: State<App>) -> Outcome<Launch> {
         open: app.vault().ok().map(|v| v.id().to_owned()),
         platform: std::env::consts::OS,
         version: env!("CARGO_PKG_VERSION"),
+        repository: REPOSITORY,
+        updates: cfg!(feature = "updater"),
         preferences: read_preferences(&app),
     })
 }
@@ -81,6 +91,11 @@ pub struct Strength {
 pub fn password_strength(password: Hidden) -> Strength {
     let (score, hint) = crypto::password_strength(&password);
     Strength { score, hint }
+}
+
+#[tauri::command(async)]
+pub fn generate_password(length: usize, symbols: bool) -> Hidden {
+    crypto::generate_password(length, symbols)
 }
 
 #[tauri::command]
@@ -299,12 +314,7 @@ pub fn item(app: State<App>, id: String) -> Outcome<ItemDetail> {
 #[tauri::command(async)]
 pub fn text_preview(app: State<App>, id: String) -> Outcome<String> {
     let vault = app.vault()?;
-    let object = vault.row(&id)?.object;
-    if let Some(object) = object.filter(|o| !vault.has_object(o))
-        && sync::enabled(&vault)?
-    {
-        sync::fetch(&vault, &Drive::new(app.session(), vault.id())?, &object)?;
-    }
+    fetch_missing(&app, &vault, std::slice::from_ref(&id))?;
     Ok(vault.text_preview(&id)?)
 }
 
@@ -375,8 +385,14 @@ pub fn create_note(
 }
 
 #[tauri::command(async)]
-pub fn save_note(app: State<App>, id: String, name: String, body: String) -> Outcome<()> {
-    change(&app, |v| v.save_note(&id, &name, &body))
+pub fn save_note(
+    app: State<App>,
+    id: String,
+    name: String,
+    body: String,
+    base: String,
+) -> Outcome<String> {
+    change(&app, |v| v.save_note(&id, &name, &body, &base))
 }
 
 #[tauri::command(async)]
@@ -390,8 +406,32 @@ pub fn create_secret(
 }
 
 #[tauri::command(async)]
-pub fn save_secret(app: State<App>, id: String, name: String, secret: Secret) -> Outcome<()> {
-    change(&app, |v| v.save_secret(&id, &name, secret))
+pub fn save_secret(
+    app: State<App>,
+    id: String,
+    name: String,
+    secret: Secret,
+    base: String,
+) -> Outcome<String> {
+    change(&app, |v| v.save_secret(&id, &name, secret, &base))
+}
+
+/// Settles an item that was edited in two places at once.
+#[tauri::command(async)]
+pub fn settle(app: State<App>, id: String, version: String, how: Settle) -> Outcome<()> {
+    change(&app, |v| v.settle(&id, &version, how))
+}
+
+#[tauri::command]
+pub async fn duplicate_items(handle: AppHandle, ids: Vec<String>) -> Outcome<Vec<String>> {
+    blocking(handle, move |_, app| {
+        let vault = app.vault()?;
+        fetch_missing(app, &vault, &ids)?;
+        let copies = vault.duplicate(&ids)?;
+        app.request_sync();
+        Ok(copies)
+    })
+    .await
 }
 
 #[tauri::command(async)]
@@ -435,6 +475,19 @@ pub fn set_thumbnail(app: State<App>, id: String, image: Vec<u8>) -> Outcome<()>
 
 // ---------------------------------------------------------- files in and out
 
+/// Downloads whatever these items need that isn't on this device.
+fn fetch_missing(app: &App, vault: &Vault, ids: &[String]) -> Result<()> {
+    let mut missing = Vec::new();
+    for id in ids {
+        missing.extend(vault.row(id)?.object.filter(|o| !vault.has_object(o)));
+    }
+    if missing.is_empty() || !sync::enabled(vault)? {
+        return Ok(());
+    }
+    let drive = Drive::new(app.session(), vault.id())?;
+    missing.iter().try_for_each(|object| sync::fetch(vault, &drive, object))
+}
+
 fn pick_folder(handle: &AppHandle, title: &str) -> Result<PathBuf> {
     let picked = handle.dialog().file().set_title(title).blocking_pick_folder();
     let picked = picked.ok_or(Error::Cancelled)?;
@@ -467,6 +520,22 @@ pub async fn import_files(handle: AppHandle, collection: Option<String>) -> Outc
     .await
 }
 
+#[tauri::command]
+pub async fn import_folder(handle: AppHandle, collection: Option<String>) -> Outcome<ImportReport> {
+    blocking(handle, move |handle, app| {
+        app.vault()?;
+        let folder = pick_folder(handle, "Add a folder to Snugg")?;
+        import(handle, app, vec![folder], collection)
+    })
+    .await
+}
+
+#[tauri::command(async)]
+pub fn cancel_import(app: State<App>) -> Outcome<()> {
+    app.vault()?.cancel_import();
+    Ok(())
+}
+
 /// Imports what was just dropped on the window. Rust saw the paths; the
 /// interface only chooses the collection.
 #[tauri::command]
@@ -486,12 +555,8 @@ pub async fn export_items(handle: AppHandle, ids: Vec<String>) -> Outcome<usize>
     blocking(handle, move |handle, app| {
         let vault = app.vault()?;
         let folder = pick_folder(handle, "Save a copy to…")?;
-        let syncing = sync::enabled(&vault)?;
         for id in &ids {
-            let object = vault.row(id)?.object;
-            if let Some(object) = object.filter(|o| syncing && !vault.has_object(o)) {
-                sync::fetch(&vault, &Drive::new(app.session(), vault.id())?, &object)?;
-            }
+            fetch_missing(app, &vault, std::slice::from_ref(id))?;
             vault.export(id, &folder)?;
         }
         Ok(ids.len())
@@ -510,6 +575,99 @@ pub async fn back_up(handle: AppHandle) -> Outcome<usize> {
         })
     })
     .await
+}
+
+// ---------------------------------------------------------------- storage
+
+#[tauri::command(async)]
+pub fn storage(app: State<App>) -> Outcome<Storage> {
+    Ok(app.vault()?.storage()?)
+}
+
+/// Decrypts everything on this device to make sure it can be.
+#[tauri::command]
+pub async fn check_vault(handle: AppHandle) -> Outcome<Checkup> {
+    blocking(handle, |handle, app| {
+        app.vault()?.check(&|done, total| drop(handle.emit("checking", (done, total))))
+    })
+    .await
+}
+
+/// Chooses what stays on this device. `ids` are items, or one collection.
+#[tauri::command(async)]
+pub fn set_pinned(
+    app: State<App>,
+    ids: Vec<String>,
+    collection: Option<String>,
+    pinned: bool,
+) -> Outcome<()> {
+    let mut entities: Vec<String> = ids.iter().map(|id| format!("item:{id}")).collect();
+    entities.extend(collection.map(|id| format!("collection:{id}")));
+    change(&app, |v| v.set_pinned(&entities, pinned))
+}
+
+/// Removes local copies that Drive confirms it has. Returns the bytes freed.
+#[tauri::command]
+pub async fn free_up(handle: AppHandle, ids: Option<Vec<String>>) -> Outcome<u64> {
+    blocking(handle, move |_, app| {
+        let vault = app.vault()?;
+        if !sync::enabled(&vault)? {
+            return Err(Error::Invalid("This vault only exists on this computer.".into()));
+        }
+        sync::free_up(&vault, &Drive::new(app.session(), vault.id())?, ids.as_deref())
+    })
+    .await
+}
+
+#[tauri::command(async)]
+pub fn show_vault_folder(handle: AppHandle, app: State<App>) -> Outcome<()> {
+    let folder = app.library.vault_dir(app.vault()?.id())?;
+    let shown = handle.opener().reveal_item_in_dir(folder);
+    Ok(shown.map_err(|_| Error::Invalid("Couldn't show the folder.".into()))?)
+}
+
+// ------------------------------------------------------------------ links
+
+/// Opens a link from a note in the browser. Nothing but web and mail
+/// addresses, so a note can't start a program.
+#[tauri::command(async)]
+pub fn open_link(handle: AppHandle, address: String) -> Outcome<()> {
+    if !safe_link(&address) {
+        return Err(Error::Invalid("Snugg only opens web and email links.".into()).into());
+    }
+    let opened = handle.opener().open_url(address, None::<&str>);
+    Ok(opened.map_err(|_| Error::Invalid("Couldn't open your browser.".into()))?)
+}
+
+fn safe_link(address: &str) -> bool {
+    let scheme = address.split(':').next().unwrap_or_default().to_ascii_lowercase();
+    matches!(scheme.as_str(), "https" | "http" | "mailto")
+        && address.len() < 4096
+        && !address.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+#[cfg(feature = "updater")]
+pub struct Feed(pub tauri::Url);
+
+/// Installs a signed update, if there is one. Only ever runs when asked.
+#[cfg(feature = "updater")]
+#[tauri::command]
+pub async fn update_app(handle: AppHandle) -> Outcome<bool> {
+    use tauri_plugin_updater::UpdaterExt;
+    let failed = |e: tauri_plugin_updater::Error| Error::Invalid(format!("Couldn't update: {e}"));
+    let feed = handle.state::<Feed>().0.clone();
+    let updater = handle.updater_builder().endpoints(vec![feed]).map_err(failed)?;
+    let found = updater.build().map_err(failed)?.check().await.map_err(failed)?;
+    let Some(update) = found else { return Ok(false) };
+    update.download_and_install(|_, _| {}, || {}).await.map_err(failed)?;
+    handle.state::<App>().lock_vault(&handle);
+    handle.restart()
+}
+
+#[cfg(not(feature = "updater"))]
+#[tauri::command(async)]
+pub fn update_app() -> Outcome<bool> {
+    Err(Error::Invalid("This build doesn't update itself.".into()).into())
 }
 
 // ------------------------------------------------------------ Google Drive
@@ -577,6 +735,11 @@ pub fn sync_status(app: State<App>) -> SyncStatus {
 }
 
 #[tauri::command(async)]
+pub fn sync_activity(app: State<App>) -> Vec<Activity> {
+    app.activity()
+}
+
+#[tauri::command(async)]
 pub fn sync_now(app: State<App>) {
     app.request_sync();
 }
@@ -604,6 +767,14 @@ pub struct Preferences {
     auto_lock_minutes: u32,
     clear_clipboard_seconds: u32,
     keep_everything: bool,
+    lock_on_sleep: bool,
+    lock_with_screen: bool,
+    lock_on_blur: bool,
+    accent: String,
+    start_place: String,
+    sync_paused: bool,
+    sync_minutes: u32,
+    seen_tour: bool,
 }
 
 fn read_preferences(app: &App) -> Preferences {
@@ -613,6 +784,14 @@ fn read_preferences(app: &App) -> Preferences {
         auto_lock_minutes: s.auto_lock_minutes,
         clear_clipboard_seconds: s.clear_clipboard_seconds,
         keep_everything: s.keep_everything,
+        lock_on_sleep: s.lock_on_sleep,
+        lock_with_screen: s.lock_with_screen,
+        lock_on_blur: s.lock_on_blur,
+        accent: s.accent,
+        start_place: s.start_place,
+        sync_paused: s.sync_paused,
+        sync_minutes: s.sync_minutes,
+        seen_tour: s.seen_tour,
     }
 }
 
@@ -622,13 +801,22 @@ pub fn save_preferences(app: State<App>, preferences: Preferences) -> Outcome<()
         return Err(Error::Invalid("That theme doesn't exist.".into()).into());
     }
     let mut settings = app.library.settings();
-    let fetch_more = preferences.keep_everything && !settings.keep_everything;
+    let sync_soon = (preferences.keep_everything && !settings.keep_everything)
+        || preferences.sync_paused != settings.sync_paused;
     settings.theme = preferences.theme;
     settings.auto_lock_minutes = preferences.auto_lock_minutes;
     settings.clear_clipboard_seconds = preferences.clear_clipboard_seconds;
     settings.keep_everything = preferences.keep_everything;
+    settings.lock_on_sleep = preferences.lock_on_sleep;
+    settings.lock_with_screen = preferences.lock_with_screen;
+    settings.lock_on_blur = preferences.lock_on_blur;
+    settings.accent = preferences.accent;
+    settings.start_place = preferences.start_place;
+    settings.sync_paused = preferences.sync_paused;
+    settings.sync_minutes = preferences.sync_minutes;
+    settings.seen_tour = preferences.seen_tour;
     app.library.save_settings(&settings)?;
-    if fetch_more {
+    if sync_soon {
         app.request_sync();
     }
     Ok(())
@@ -688,4 +876,20 @@ pub async fn new_recovery_key(handle: AppHandle, password: Hidden) -> Outcome<Hi
         Ok(recovery.display())
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safe_link;
+
+    #[test]
+    fn notes_can_only_open_harmless_links() {
+        for good in ["https://example.com/a?b=c", "HTTP://example.com", "mailto:a@example.com"] {
+            assert!(safe_link(good), "{good}");
+        }
+        for bad in ["file:///etc/passwd", "javascript:alert(1)", "/bin/sh", "", "https://a b", "x"]
+        {
+            assert!(!safe_link(bad), "{bad}");
+        }
+    }
 }

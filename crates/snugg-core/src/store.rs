@@ -24,7 +24,7 @@ CREATE TABLE items (
     size INTEGER NOT NULL, object TEXT, thumb TEXT, favorite INTEGER NOT NULL,
     tags TEXT NOT NULL, note TEXT NOT NULL, excerpt TEXT NOT NULL,
     created_at INTEGER NOT NULL, modified_at INTEGER NOT NULL, trashed_at INTEGER,
-    search TEXT NOT NULL
+    search TEXT NOT NULL, conflict INTEGER NOT NULL DEFAULT 0, expires TEXT
 ) WITHOUT ROWID;
 CREATE TABLE membership (
     item TEXT NOT NULL, collection TEXT NOT NULL, PRIMARY KEY (collection, item)
@@ -35,13 +35,23 @@ CREATE TABLE dirty (op TEXT NOT NULL, entity TEXT NOT NULL, PRIMARY KEY (entity,
 CREATE TABLE merged (id TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE uploaded (object TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE garbage (object TEXT PRIMARY KEY) WITHOUT ROWID;
-PRAGMA user_version = 1;
+CREATE TABLE pins (entity TEXT PRIMARY KEY) WITHOUT ROWID;
+PRAGMA user_version = 2;
+";
+
+/// From 0.1.0: conflict marks, expiry dates and per-item offline copies.
+const TO_2: &str = "
+ALTER TABLE items ADD COLUMN conflict INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE items ADD COLUMN expires TEXT;
+CREATE TABLE pins (entity TEXT PRIMARY KEY) WITHOUT ROWID;
+PRAGMA user_version = 2;
 ";
 
 /// One write: entity, field, value.
 pub type Set = (String, String, Value);
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(test, derive(Clone, Debug))]
 pub struct Operation {
     pub v: u32,
     pub device: String,
@@ -70,12 +80,26 @@ pub struct Version {
     pub body: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secret: Option<Secret>,
+    /// The version this one was written on top of. Two versions that don't
+    /// descend from each other are a conflict. Empty for an item's first
+    /// version, and absent in versions written by 0.1.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// Conflicting versions that someone has looked at and settled here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub merged: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Secret {
     pub template: String,
     pub fields: Vec<SecretField>,
+    /// A calendar date, `YYYY-MM-DD`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<String>,
+    /// Ids of items in this vault that belong with the secret.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -104,7 +128,8 @@ pub fn open(path: &Path, key: &SecretKey) -> Result<Connection> {
             set_meta(&db, "device", &crypto::new_id())?;
             set_meta(&db, "lamport", "0")?;
         }
-        1 => {}
+        1 => db.execute_batch(&format!("BEGIN; {TO_2} COMMIT;"))?,
+        2 => {}
         _ => return Err(Error::UnsupportedVersion),
     }
     Ok(db)
@@ -165,6 +190,42 @@ pub fn versions(db: &Connection, item: &str) -> Result<Vec<Authored>> {
     Ok(out)
 }
 
+/// The version ids `from` was built on, itself first and the oldest last.
+pub fn ancestry(versions: &[Authored], from: &str) -> Vec<String> {
+    let mut found = vec![from.to_owned()];
+    let mut next = 0;
+    while let Some(id) = found.get(next).cloned() {
+        next += 1;
+        let Some((_, version, _)) = versions.iter().find(|v| v.0 == id) else { continue };
+        for id in version.parent.iter().chain(&version.merged) {
+            if !found.contains(id) {
+                found.push(id.clone());
+            }
+        }
+    }
+    found
+}
+
+/// Versions that were written without knowledge of the current one and haven't
+/// been settled since. Versions from 0.1.0 have no parent and never count.
+pub fn conflicts(versions: &[Authored], current: &str) -> Vec<String> {
+    let known = ancestry(versions, current);
+    let followed: BTreeSet<&String> =
+        versions.iter().flat_map(|v| v.1.parent.iter().chain(&v.1.merged)).collect();
+    // Two people making the same change don't disagree.
+    let current = versions.iter().find(|v| v.0 == current).map(|v| &v.1);
+    let same = |v: &Version| {
+        current.is_some_and(|c| (&c.body, &c.secret, &c.object) == (&v.body, &v.secret, &v.object))
+    };
+    versions
+        .iter()
+        .filter(|(id, v, _)| {
+            v.parent.is_some() && !known.contains(id) && !followed.contains(id) && !same(v)
+        })
+        .map(|v| v.0.clone())
+        .collect()
+}
+
 fn object_in(field: &str, value: &Value) -> Option<String> {
     let id = match field {
         "thumb" => value.as_str(),
@@ -184,10 +245,17 @@ fn discard(tx: &Transaction, object: Option<String>) -> Result<()> {
 /// Merges one register. Order never matters; see docs/FORMAT.md.
 fn merge(tx: &Transaction, set: &Set, lamport: i64, device: &str) -> Result<()> {
     let (entity, field, value) = set;
-    let gone = register(tx, entity, "deleted")?.is_some();
-    if gone {
+    if let Some((_, known, author)) = register(tx, entity, "deleted")? {
         if field != "deleted" {
-            discard(tx, object_in(field, value))?;
+            return discard(tx, object_in(field, value));
+        }
+        // Deleted twice. Keep the later clock, so every device keeps the same one.
+        if value == &Value::Bool(true) && (lamport, device) > (known, author.as_str()) {
+            tx.execute(
+                "UPDATE registers SET lamport = ?2, device = ?3
+                 WHERE entity = ?1 AND field = 'deleted'",
+                params![entity, lamport, device],
+            )?;
         }
         return Ok(());
     }
@@ -241,8 +309,9 @@ fn materialise(tx: &Transaction, entity: &str) -> Result<()> {
     let current = versions
         .iter()
         .find(|(version, ..)| Some(version.as_str()) == current.as_str())
-        .or(versions.first())
-        .map(|(_, version, _)| version);
+        .or(versions.first());
+    let conflict = current.is_some_and(|c| !conflicts(&versions, &c.0).is_empty());
+    let current = current.map(|(_, version, _)| version);
 
     let name = get("name")?.as_str().unwrap_or("Untitled").to_owned();
     let note = get("note")?.as_str().unwrap_or_default().to_owned();
@@ -265,7 +334,7 @@ fn materialise(tx: &Transaction, entity: &str) -> Result<()> {
     }
     let created = get("created_at")?.as_i64().unwrap_or(0);
     tx.prepare_cached(
-        "INSERT INTO items VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
+        "INSERT INTO items VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)",
     )?
     .execute(params![
         id,
@@ -283,6 +352,8 @@ fn materialise(tx: &Transaction, entity: &str) -> Result<()> {
         get("modified_at")?.as_i64().unwrap_or(created),
         get("trashed_at")?.as_i64(),
         search.join("\n").to_lowercase(),
+        conflict,
+        current.and_then(|v| v.secret.as_ref()).and_then(|s| s.expires.as_ref()),
     ])?;
     tx.execute(
         "INSERT INTO membership SELECT ?2, substr(field, 4) FROM registers

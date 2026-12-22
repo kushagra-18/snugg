@@ -126,6 +126,31 @@ mod biometrics {
     }
 }
 
+/// Whether the desktop is showing its lock screen. Only macOS answers today;
+/// elsewhere the idle timer and sleep still lock the vault.
+#[cfg(target_os = "macos")]
+pub fn screen_locked() -> bool {
+    use objc2::rc::Retained;
+    use objc2_foundation::{NSDictionary, NSNumber, NSString};
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGSessionCopyCurrentDictionary() -> *mut NSDictionary<NSString, NSNumber>;
+    }
+    objc2::rc::autoreleasepool(|_| {
+        // SAFETY: "Copy" hands us ownership, and CFDictionary is an NSDictionary.
+        let session = unsafe { Retained::from_raw(CGSessionCopyCurrentDictionary()) };
+        let key = NSString::from_str("CGSSessionScreenIsLocked");
+        // The key is only there while the screen is locked.
+        session.is_some_and(|s| s.objectForKey(&key).is_some())
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn screen_locked() -> bool {
+    false
+}
+
 #[cfg(target_os = "macos")]
 pub fn biometrics_available() -> bool {
     biometrics::available()

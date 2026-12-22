@@ -121,6 +121,30 @@ impl KdfParams {
 }
 
 /// Returns a score from 0 to 4 and a short hint.
+/// A random password. Every character is equally likely, and one of each kind
+/// asked for is always present.
+pub fn generate_password(length: usize, symbols: bool) -> Zeroizing<String> {
+    // Without the look-alikes: 0 O 1 l I.
+    let mut kinds = vec!["abcdefghijkmnopqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789"];
+    if symbols {
+        kinds.push("!#%&*+-=?@_~");
+    }
+    let all: Vec<char> = kinds.iter().flat_map(|k| k.chars()).collect();
+    loop {
+        let mut text = Zeroizing::new(String::with_capacity(128));
+        while text.len() < length.clamp(8, 128) {
+            // Rejecting the uneven tail keeps the choice unbiased.
+            let byte = random::<1>()[0] as usize;
+            if byte < 256 - 256 % all.len() {
+                text.push(all[byte % all.len()]);
+            }
+        }
+        if kinds.iter().all(|kind| text.chars().any(|c| kind.contains(c))) {
+            return text;
+        }
+    }
+}
+
 pub fn password_strength(password: &str) -> (u8, String) {
     if password.is_empty() {
         return (0, String::new());
@@ -769,6 +793,16 @@ mod tests {
         json["version"] = 2.into();
         let newer = VaultHeader::parse(json.to_string().as_bytes());
         assert!(matches!(newer, Err(Error::UnsupportedVersion)));
+    }
+
+    #[test]
+    fn generated_passwords_are_long_varied_and_different() {
+        let made = generate_password(20, true);
+        assert_eq!(made.len(), 20);
+        assert_ne!(*made, *generate_password(20, true));
+        assert_eq!(password_strength(&made).0, 4);
+        assert!(generate_password(12, false).chars().all(|c| c.is_ascii_alphanumeric()));
+        assert_eq!(generate_password(1, true).len(), 8);
     }
 
     #[test]

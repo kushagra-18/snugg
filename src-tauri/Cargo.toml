@@ -5,6 +5,11 @@ edition.workspace = true
 license.workspace = true
 description = "Your little safe. Everywhere."
 
+[features]
+# Signed updates from GitHub Releases. Release builds turn this on when they
+# have a signing key; see docs/RELEASING.md.
+updater = ["dep:tauri-plugin-updater"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -18,6 +23,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = { version = "2", optional = true }
 zeroize = { version = "1", features = ["serde"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

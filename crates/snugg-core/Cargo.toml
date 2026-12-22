@@ -23,4 +23,5 @@ zeroize = { version = "1", features = ["derive"] }
 zxcvbn = "3"
 
 [dev-dependencies]
+proptest = "1"
 tempfile = "3"
