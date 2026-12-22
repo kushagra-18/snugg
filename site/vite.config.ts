@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { clarity } from "./clarity";
 import downloads from "./downloads.json" with { type: "json" };
 import { written } from "./written";
 
@@ -22,7 +23,7 @@ export default defineConfig(({ command, mode }) => ({
   root: here("."),
   // Online: the share image and the files search engines read. Here: the installers.
   publicDir: here(mode === "online" ? "static" : "public"),
-  plugins: [react(), tailwindcss(), written()],
+  plugins: [react(), tailwindcss(), written(), mode === "online" && clarity()],
   clearScreen: false,
   server: { port: 7777, strictPort: true, host: "localhost", fs: { allow: [here("..")] } },
   preview: { port: 7777, strictPort: true, host: "localhost" },

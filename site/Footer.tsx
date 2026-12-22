@@ -13,7 +13,7 @@ export const Footer = () => (
   <footer className="foot wide">
     <div className="foot-about">
       <a href="/" aria-label="Snugg, home"><Wordmark height={27} /></a>
-      <p>Your private things, kept safe. No account, no tracking, no server of ours.</p>
+      <p>Your private things, kept safe. The app has no account, no tracking and no server of ours.</p>
     </div>
     {columns.map(([title, links]) => (
       <nav key={title} aria-label={title}>

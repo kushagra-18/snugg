@@ -37,6 +37,12 @@ function Nav() {
 }
 
 
+// Online, the demo comes from the site's other address. Browsers keep the two
+// apart, so the page's Clarity script can't see what anyone types in the demo.
+const demo = import.meta.env.VITE_REPOSITORY
+  ? `https://${location.hostname.startsWith("www.") ? "" : "www."}snugg.site/demo?theme=light`
+  : "./demo.html?theme=light";
+
 /** The real interface on a pretend vault, drawn at full size and scaled. */
 function Demo() {
   const box = useRef<HTMLDivElement>(null);
@@ -53,7 +59,7 @@ function Demo() {
     <div className="window" id="demo">
       <Nib size={210} className="on-top" />
       <div ref={box} className="screen" style={{ height: tall * scale }}>
-        <iframe src="./demo.html?theme=light" title="Snugg with a pretend vault. Try it." width={wide} height={tall} style={{ transform: `scale(${scale})` }} />
+        <iframe data-clarity-mask="true" src={demo} title="Snugg with a pretend vault. Try it." width={wide} height={tall} style={{ transform: `scale(${scale})` }} />
         <span className="lights" aria-hidden="true" style={{ transform: `scale(${scale})` }}><i /><i /><i /></span>
       </div>
     </div>
