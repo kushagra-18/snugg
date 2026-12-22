@@ -247,6 +247,7 @@ export const mock: Backend = {
     handlers.set(event, set.add(handler as never));
     return () => void set.delete(handler as never);
   },
+  discard: () => {},
   asset: (_kind, item: Item) => picture((item as Row).hue ?? 40),
 };
 

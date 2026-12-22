@@ -295,8 +295,14 @@ impl Vault {
         }
         tx.commit()?;
         let garbage = Self::garbage(&db)?;
-        drop(db);
         self.remove_local(&garbage);
+        // The list is for telling the cloud. A vault that has never been
+        // there only needs to remember files it couldn't remove yet.
+        if store::meta(&db, "ever_synced")?.is_none() {
+            for object in garbage.iter().filter(|o| !self.has_object(o)) {
+                db.execute("DELETE FROM garbage WHERE object = ?1", [object])?;
+            }
+        }
         Ok(())
     }
 
@@ -1129,6 +1135,7 @@ pub(crate) mod tests {
         vault.empty_trash().unwrap();
         assert!(matches!(vault.row(&id), Err(Error::NotFound)));
         assert!(!vault.has_object(&object));
+        assert!(Vault::garbage(&vault.db().unwrap()).unwrap().is_empty());
     }
 
     #[test]

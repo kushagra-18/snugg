@@ -135,7 +135,8 @@ deleted from remote storage, because merging the snapshot has the same effect.
 
 ## Synchronisation order
 
-1. Reconcile `vault.header`: verify the MAC, then the higher `revision` wins. A
+1. Reconcile `vault.header`: verify the MAC, then the higher `revision` wins, with
+   ties going to the larger `mac`, compared as bytes. A
    vault's first header is uploaded last, so a half-uploaded vault is never
    offered to another device.
 2. Merge unseen snapshots, then unseen operations.

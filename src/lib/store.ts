@@ -164,17 +164,28 @@ export async function refresh() {
   }));
 }
 
+/** Where to land after locking, which reloads the page. */
+const NEXT = "next";
+const ADDING = "adding";
+
+export async function leaveFor(vaultId: string | null) {
+  sessionStorage.setItem(NEXT, vaultId ?? ADDING);
+  await attempt(api.lock());
+}
+
 export async function start() {
+  const next = sessionStorage.getItem(NEXT);
+  sessionStorage.removeItem(NEXT);
   const launch = await api.launch();
   set({
     platform: launch.platform,
     version: launch.version,
     vaults: launch.vaults,
     preferences: launch.preferences,
-    vaultId: launch.open ?? launch.last_vault ?? launch.vaults[0]?.id ?? null,
+    vaultId: launch.open ?? next ?? launch.last_vault ?? launch.vaults[0]?.id ?? null,
   });
   if (launch.open) await enter(launch.open);
-  else set({ phase: launch.vaults.length ? "locked" : "welcome" });
+  else set({ phase: launch.vaults.length && next !== ADDING ? "locked" : "welcome" });
 }
 
 export async function enter(id: string) {
@@ -188,7 +199,13 @@ export async function enter(id: string) {
 export function forget() {
   if (get().phase !== "open") return;
   request++;
-  set({ ...vaultless, phase: "locked" });
+  const next = sessionStorage.getItem(NEXT);
+  set((s) => ({
+    ...vaultless,
+    phase: next === ADDING ? "welcome" : "locked",
+    vaultId: next && next !== ADDING ? next : s.vaultId,
+  }));
+  backend.discard();
 }
 
 export function listenToBackend() {

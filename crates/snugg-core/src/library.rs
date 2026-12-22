@@ -97,7 +97,16 @@ impl Library {
 
     /// Deletes this device's copy of a vault.
     pub fn remove(&self, id: &str) -> Result<()> {
-        fs::remove_dir_all(self.vault_dir(id)?)?;
+        let dir = self.vault_dir(id)?;
+        // Windows refuses while a sync that is winding down has files open.
+        let mut tries = 0;
+        while let Err(error) = fs::remove_dir_all(&dir) {
+            tries += 1;
+            if tries == 20 {
+                return Err(error.into());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
         let mut settings = self.settings();
         settings.names.remove(id);
         settings.last_vault = settings.last_vault.filter(|last| last != id);

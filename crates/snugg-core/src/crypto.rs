@@ -351,6 +351,12 @@ impl VaultHeader {
         self.compute_mac(keys).verify_slice(&self.mac).map_err(|_| Error::Tampered)
     }
 
+    /// Whether this header replaces `other` when two devices disagree. Every
+    /// device reaches the same answer, even if both changed at once.
+    pub fn supersedes(&self, other: &Self) -> bool {
+        (self.revision, &self.mac) > (other.revision, &other.mac)
+    }
+
     pub fn with_password(&self, keys: &Keys, password: &str) -> Result<Self> {
         require_strong(password)?;
         let mut next = self.clone();

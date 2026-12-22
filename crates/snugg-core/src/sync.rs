@@ -48,12 +48,15 @@ pub fn enabled(vault: &Vault) -> Result<bool> {
 pub fn enable(vault: &Vault) -> Result<()> {
     let db = vault.db()?;
     store::set_meta(&db, "sync", "on")?;
+    store::set_meta(&db, "ever_synced", "1")?;
     store::set_meta(&db, "needs_snapshot", "1")
 }
 
 /// Turns syncing on for a vault that was opened from the remote.
 pub fn adopt(vault: &Vault) -> Result<()> {
-    store::set_meta(&*vault.db()?, "sync", "on")
+    let db = vault.db()?;
+    store::set_meta(&db, "ever_synced", "1")?;
+    store::set_meta(&db, "sync", "on")
 }
 
 /// Turns syncing off. Remote files stay where they are.
@@ -110,9 +113,9 @@ fn reconcile_header(vault: &Vault, remote: &dyn Remote) -> Result<()> {
         return Err(Error::Tampered);
     }
     theirs.verify(vault.keys())?;
-    if theirs.revision > ours.revision {
+    if theirs.supersedes(&ours) {
         vault.replace_header(theirs)
-    } else if theirs != ours {
+    } else if ours.supersedes(&theirs) {
         remote.write_header(&ours.to_bytes())
     } else {
         Ok(())
@@ -587,6 +590,18 @@ mod tests {
         a.sync(&remote);
         b.sync(&remote);
         assert!(b.vault.header().unlock_with_password("another long phrase 77").is_ok());
+    }
+
+    #[test]
+    fn simultaneous_password_changes_settle_on_one() {
+        let (_cloud, remote, a, b) = pair();
+        a.vault.change_password(fixtures::PASSWORD, "another long phrase 77").unwrap();
+        b.vault.change_password(fixtures::PASSWORD, "some other phrase 4 b").unwrap();
+        for device in [&a, &b, &a, &b] {
+            device.sync(&remote);
+        }
+        assert_eq!(a.vault.header(), b.vault.header());
+        assert_eq!(remote.read_header().unwrap(), a.vault.header().to_bytes());
     }
 
     #[test]

@@ -117,6 +117,11 @@ export interface Backend {
   call<T>(command: string, args?: Record<string, unknown>): Promise<T>;
   on<K extends keyof Events>(event: K, handler: (payload: Events[K]) => void): () => void;
   asset(kind: "thumb" | "file", item: Item): string;
+  /**
+   * Throws the page away. The webview caches decoded pictures in memory, and
+   * clearing our own state can't reach those.
+   */
+  discard(): void;
 }
 
 const inTauri = "__TAURI_INTERNALS__" in window;
@@ -133,6 +138,7 @@ const tauri: Backend = {
       : "snugg://localhost";
     return `${base}/${kind}/${item.id}?v=${item.thumb ?? ""}`;
   },
+  discard: () => location.reload(),
 };
 
 // A pretend backend for working on the interface in a browser. The condition

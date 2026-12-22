@@ -84,6 +84,9 @@ fn serve(handle: &AppHandle, path: &str, range: Option<&str>) -> Result<Reply> {
     if !vault.has_object(&object) && sync::enabled(&vault)? {
         sync::fetch(&vault, &Drive::new(app.session(), vault.id())?, &object)?;
     }
+    if range.is_some() {
+        app.touch(); // Watching a film counts as being here.
+    }
     let mut reader = vault.open_object(&object)?;
     let total = reader.len();
     let Some((from, to)) = range.and_then(|r| parse_range(r, total)) else {

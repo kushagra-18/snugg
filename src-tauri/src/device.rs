@@ -82,7 +82,7 @@ pub fn forget_key(vault_id: &str) -> Result<()> {
 }
 
 /// Touch ID decides whether Snugg asks the keychain for the key. The keychain
-/// protects the key at rest. See docs/SECURITY.md for what this does not cover.
+/// protects the key at rest. See SECURITY.md for what this does not cover.
 pub fn recall_key(vault_id: &str) -> Result<SecretKey> {
     confirm_presence("unlock your vault")?;
     let bytes = load(&unlock_entry(vault_id))?.ok_or(Error::NotFound)?;

@@ -25,7 +25,7 @@ import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { Wordmark } from "../brand/Wordmark";
 import { api, type SyncStatus } from "../lib/api";
 import { ago, count, shortcut } from "../lib/format";
-import { attempt, emptyTrash, go, places, refresh, show, useStore } from "../lib/store";
+import { attempt, emptyTrash, go, leaveFor, places, refresh, show, useStore } from "../lib/store";
 import { Confirm, cx, type Entry, IconButton, Menu, RightClick } from "../ui/controls";
 
 const icons: Record<string, ComponentType<{ size?: number; className?: string }>> = {
@@ -141,10 +141,6 @@ export function Sidebar() {
   const [emptying, setEmptying] = useState(false);
   const status = describeSync(sync);
 
-  const leaveFor = async (id: string | null) => {
-    await api.lock();
-    useStore.setState(id ? { vaultId: id, phase: "locked" } : { phase: "welcome" });
-  };
   const deleteCollection = async (id: string) => {
     if (!(await attempt(api.deleteCollection(id).then(() => true)))) return;
     if (place.collection === id) go({ view: "all" });

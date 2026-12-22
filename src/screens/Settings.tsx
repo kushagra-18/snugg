@@ -5,7 +5,7 @@ import { Mascot } from "../brand/Mascot";
 import { Wordmark } from "../brand/Wordmark";
 import { api, backend, failure, type Google, type Progress } from "../lib/api";
 import { bytes, count } from "../lib/format";
-import { attempt, forget, refresh, savePreferences, show, toast, useStore } from "../lib/store";
+import { attempt, forget, refresh, savePreferences, show, start, toast, useStore } from "../lib/store";
 import { Button, Choice, cx, Input, Labelled, PasswordInput, Sheet, Toggle } from "../ui/controls";
 import { ConnectGoogle, GoogleClientForm, NewPassword, Problem, RecoveryKeyStep } from "./Setup";
 import { describeSync } from "./Sidebar";
@@ -233,9 +233,8 @@ function RemoveVault({ onClose }: { onClose: () => void }) {
         action="Remove from this computer"
         onSubmit={async (password) => {
           await api.removeVault(vaultId!, password);
-          const { vaults } = await api.launch();
           forget();
-          useStore.setState({ vaults, vaultId: vaults[0]?.id ?? null, phase: vaults.length ? "locked" : "welcome" });
+          await start();
         }}
       />
     </Sheet>

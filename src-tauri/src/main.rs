@@ -7,7 +7,8 @@ mod protocol;
 mod state;
 
 use snugg_core::library::Library;
-use tauri::{DragDropEvent, Emitter, Manager, WindowEvent};
+use tauri::window::Color;
+use tauri::{DragDropEvent, Emitter, Manager, Theme, WindowEvent};
 
 use crate::state::{App, lock};
 
@@ -33,7 +34,16 @@ fn main() {
                 Some(scratch) => scratch.into(),
                 None => app.path().app_data_dir()?,
             };
-            app.manage(App::new(Library::new(&root)?));
+            let library = Library::new(&root)?;
+            if let Some(window) = app.get_webview_window("main") {
+                // Match the page before it loads, so nothing flashes.
+                let theme = library.settings().theme;
+                let system = window.theme().is_ok_and(|t| t == Theme::Dark);
+                if theme == "dark" || (theme == "system" && system) {
+                    window.set_background_color(Some(Color(0x21, 0x1f, 0x1c, 0xff)))?;
+                }
+            }
+            app.manage(App::new(library));
             state::start_background_work(app.handle());
             Ok(())
         })
