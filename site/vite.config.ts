@@ -17,6 +17,8 @@ const online = {
 
 export default defineConfig(({ command, mode }) => ({
   root: here("."),
+  // Online: the share image and the files search engines read. Here: the installers.
+  publicDir: here(mode === "online" ? "static" : "public"),
   plugins: [react(), tailwindcss()],
   clearScreen: false,
   server: { port: 7777, strictPort: true, host: "localhost", fs: { allow: [here("..")] } },
@@ -30,7 +32,6 @@ export default defineConfig(({ command, mode }) => ({
     target: "es2022",
     outDir: here("../dist-site"),
     emptyOutDir: true,
-    copyPublicDir: mode !== "online",
     chunkSizeWarningLimit: 800,
     rolldownOptions: { input: [here("index.html"), here("demo.html")] },
   },
