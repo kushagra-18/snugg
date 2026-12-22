@@ -2,6 +2,13 @@ import {
   Braces,
   CloudDownload,
   CreditCard,
+  IdCard,
+  Landmark,
+  LifeBuoy,
+  Pin,
+  ScrollText,
+  TriangleAlert,
+  Wifi,
   FileKey,
   KeyRound,
   Play,
@@ -19,6 +26,11 @@ export const secretIcons = {
   "ssh-key": TerminalSquare,
   env: FileKey,
   card: CreditCard,
+  bank: Landmark,
+  wifi: Wifi,
+  codes: LifeBuoy,
+  license: ScrollText,
+  identity: IdCard,
   other: KeyRound,
 };
 export const secretIcon = (template: string) =>
@@ -151,6 +163,18 @@ export function ItemArt({ item, size, crop }: { item: Item; size: number; crop?:
 }
 
 export function CloudMark({ item }: { item: Item }) {
+  if (item.conflict)
+    return (
+      <span title="Edited in two places" className="text-danger">
+        <TriangleAlert size={12} />
+      </span>
+    );
+  if (item.pinned)
+    return (
+      <span title="Kept on this computer" className="text-faint">
+        <Pin size={12} />
+      </span>
+    );
   if (item.cloud === "cloud-only")
     return (
       <span title="In your Drive, not on this device" className="text-faint">

@@ -1,4 +1,4 @@
-import { ArrowDownUp, Import, KeyRound, LayoutGrid, List, PanelRight, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
+import { ArrowDownUp, FolderInput, Import, KeyRound, LayoutGrid, List, ListFilter, PanelRight, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Mascot } from "../brand/Mascot";
@@ -8,10 +8,13 @@ import {
   bringIn,
   clearSelection,
   newNote,
+  notices,
   openItem,
   places,
+  run,
   selectAll,
   selectedItems,
+  setFilter,
   setLayout,
   setSearch,
   setSort,
@@ -40,8 +43,25 @@ const sorts: [Sort, string][] = [
   ["size", "Size"],
 ];
 
+const kinds: [string | null, string][] = [
+  [null, "Any kind"],
+  ["image", "Pictures"],
+  ["video", "Videos"],
+  ["audio", "Audio"],
+  ["pdf", "PDFs"],
+  ["text", "Text files"],
+  ["note", "Notes"],
+  ["secret", "Secrets"],
+];
+const dates: [number | null, string][] = [
+  [null, "Any time"],
+  [7, "Past week"],
+  [30, "Past month"],
+  [365, "Past year"],
+];
+
 function Toolbar({ title }: { title: string }) {
-  const { items, search, sort, descending, layout, inspector, selection, loaded } = useStore();
+  const { items, search, sort, descending, layout, inspector, selection, loaded, kind, days } = useStore();
   const chosen = selection.ids.size;
   const inTrash = useStore((s) => s.place.view === "trash" && !s.place.collection);
   const [emptying, setEmptying] = useState(false);
@@ -78,6 +98,18 @@ function Toolbar({ title }: { title: string }) {
       </div>
       <Menu
         align="end"
+        entries={[
+          ...kinds.map(([id, label]) => ({ label, checked: kind === id, run: () => setFilter({ kind: id }) })),
+          "divider",
+          ...dates.map(([id, label]) => ({ label, checked: days === id, run: () => setFilter({ days: id }) })),
+        ]}
+      >
+        <IconButton label="Filter" active={!!(kind || days)}>
+          <ListFilter size={15} />
+        </IconButton>
+      </Menu>
+      <Menu
+        align="end"
         entries={sorts.map(([id, label]) => ({
           label,
           checked: sort === id,
@@ -109,6 +141,7 @@ function Toolbar({ title }: { title: string }) {
             align="end"
             entries={[
               { label: "New note", icon: <StickyNote size={14} />, hint: shortcut("N"), run: () => void newNote() },
+              { label: "Add a folder…", icon: <FolderInput size={14} />, run: () => run("add-folder") },
               { label: "New secret…", icon: <KeyRound size={14} />, run: () => show({ type: "secret-editor", id: null }) },
             ]}
           >
@@ -139,22 +172,20 @@ function useKeyboard() {
       const covered = !!document.querySelector("[role=dialog], [role=menu], [role=listbox][data-state]");
       if (command && !e.shiftKey && !e.altKey) {
         const key = e.key.toLowerCase();
-        const run: Record<string, () => void> = {
-          l: () => void api.lock(),
-          ",": () => show({ type: "settings", tab: "general" }),
+        const actions: Record<string, () => void> = {
+          l: () => run("lock"),
+          ",": () => run("settings"),
           ...(covered
             ? {}
             : {
-                f: () => {
-                  show(null);
-                  requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.select());
-                },
-                n: () => void newNote(),
-                i: toggleInspector,
+                f: () => run("find"),
+                n: () => run("new-note"),
+                o: () => run("add-files"),
+                i: () => run("info"),
                 ...(typing() || s.open ? {} : { a: selectAll, Backspace: () => void trash([...s.selection.ids]) }),
               }),
         };
-        const action = run[key] ?? run[e.key];
+        const action = actions[key] ?? actions[e.key];
         if (action) {
           e.preventDefault();
           action();
@@ -198,6 +229,9 @@ function Importing() {
       <span className="h-[3px] w-32 overflow-hidden rounded-full bg-line">
         <span className="block h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${(done / total) * 100}%` }} />
       </span>
+      <button type="button" onClick={() => void api.cancelImport()} className="rounded-sm px-1.5 hover:bg-hover hover:text-ink">
+        Stop
+      </button>
     </div>
   );
 }
@@ -211,7 +245,7 @@ export function Library() {
     ? (overview?.collections.find((c) => c.id === place.collection)?.name ?? "")
     : place.tag
       ? `#${place.tag}`
-      : (places[place.view] ?? "");
+      : (places[place.view] ?? notices[place.view] ?? "");
 
   return (
     <div className="flex h-full">

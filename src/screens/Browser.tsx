@@ -12,6 +12,7 @@ import {
   openItem,
   select,
   selectedItems,
+  setFilter,
   setSearch,
   setSort,
   show,
@@ -290,12 +291,18 @@ const quiet: Record<string, [string, string]> = {
 };
 
 function Nothing() {
-  const { place, search, overview } = useStore();
+  const { place, search, overview, kind, days } = useStore();
   const everything = place.view === "all" && !place.collection && !place.tag;
   if (search)
     return (
       <Blank title={`Nothing matches “${search.trim()}”`} text="Names, notes, tags and text are searched.">
         <Button onClick={() => setSearch("")}>Clear search</Button>
+      </Blank>
+    );
+  if (kind || days)
+    return (
+      <Blank title="Nothing matches the filter" text="Try another kind or a longer time.">
+        <Button onClick={() => setFilter({ kind: null, days: null })}>Clear filter</Button>
       </Blank>
     );
   if (everything && !overview?.counts.trash)

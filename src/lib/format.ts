@@ -46,6 +46,17 @@ export function ago(at: number, now = Date.now()): string {
 export const count = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
+/** What an expiry date means today. Dates are calendar days, not moments. */
+export function expiry(date: string, now = Date.now()): { text: string; soon: boolean } {
+  const at = new Date(`${date}T00:00:00`).getTime();
+  const days = Math.round((at - dayOf(now)) / 86_400_000);
+  if (Number.isNaN(days)) return { text: date, soon: false };
+  if (days < 0) return { text: `Expired ${day(at, now).replace("Yesterday", "yesterday")}`, soon: true };
+  if (days === 0) return { text: "Expires today", soon: true };
+  if (days <= 30) return { text: `Expires in ${count(days, "day")}`, soon: true };
+  return { text: `Expires ${day(at, now)}`, soon: false };
+}
+
 export const extension = (name: string) => {
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
@@ -56,7 +67,12 @@ export const secretTypes: Record<string, string> = {
   "api-key": "API key",
   "ssh-key": "SSH key",
   env: "Environment",
-  card: "Card",
+  card: "Bank card",
+  bank: "Bank account",
+  wifi: "Wi-Fi",
+  codes: "Recovery codes",
+  license: "Software license",
+  identity: "Identity document",
   other: "Secret",
 };
 

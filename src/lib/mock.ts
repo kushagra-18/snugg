@@ -26,6 +26,12 @@ const row = (patch: Partial<Row> & Pick<Row, "name">, hours: number): Row => ({
   body: null,
   secret: null,
   collections: [],
+  conflict: false,
+  expires: null,
+  pinned: false,
+  version: "v2",
+  conflicts: [],
+  attachments: [],
   versions: [
     { id: "v2", at: now - hours * HOUR, size: 1200, current: true },
     { id: "v1", at: now - (hours + 30) * HOUR, size: 1100, current: false },
@@ -38,11 +44,15 @@ const photo = (name: string, hue: number, hours: number, more: Partial<Row> = {}
 const note = (name: string, body: string, hours: number, more: Partial<Row> = {}) =>
   row({ name, kind: "note", mime: "text/markdown", body, excerpt: body, size: body.length, ...more }, hours);
 const secret = (name: string, value: Secret, hours: number, more: Partial<Row> = {}) =>
-  row({ name, kind: "secret", mime: "application/x-secret", secret: value, excerpt: value.template, size: 90, ...more }, hours);
+  row({ name, kind: "secret", mime: "application/x-secret", secret: value, excerpt: value.template, expires: value.expires ?? null, size: 90, ...more }, hours);
 
 const rows: Row[] = [
   photo("Lake house, morning.jpg", 200, 3, { favorite: true, tags: ["family", "summer"], collections: ["trips"], note: "The first morning. Everyone else was still asleep." }),
-  note("Spare key instructions", "The spare key is with Ines at number 14. She's home most evenings.\n\nIf she's away, ask at the bakery. They know the family.", 5),
+  note("Spare key instructions", "The spare key is with Ines at number 14. She's home most evenings.\n\nIf she's away, ask at the bakery. They know the family.", 5, {
+    conflict: true,
+    conflicts: [{ version: "v3", at: now - 4 * HOUR, differs: [], body: "The spare key is with Ines at number 14.\n\nShe's away in January. Ask Tomas instead." }],
+  }),
+  note("Packing list", "## Before we go\n\n- [x] Book the ferry\n- [ ] Water the plants\n- [ ] Leave the key with **Ines**\n\n> Boat leaves at *7:40*. Don't be late.\n\nTimetable: [island ferries](https://example.com)\n\n| Day | Weather |\n| --- | --- |\n| Fri | Rain |\n| Sat | Sun |\n\n`gate 4`", 6),
   row({ name: "Passport scan.pdf", mime: "application/pdf", size: 1_840_000, tags: ["identity"], favorite: true, collections: ["papers"] }, 8),
   secret("Home Wi-Fi", { template: "login", fields: [{ label: "Network", value: "Burrow", concealed: false }, { label: "Password", value: "acorn-thistle-29", concealed: true }] }, 20),
   photo("Dunes at dusk.jpg", 28, 27, { collections: ["trips"] }),
@@ -57,7 +67,7 @@ const rows: Row[] = [
   row({ name: "server.toml", mime: "text/x-source", size: 1_900 }, 260),
   photo("Blossom.png", 345, 800, { mime: "image/png" }),
   row({ name: "Old laptop backup.zip", mime: "application/x-archive", size: 3_210_000_000, cloud: "cloud-only" }, 1000),
-  secret("Travel card", { template: "card", fields: [{ label: "Name on card", value: "R. Alder", concealed: false }, { label: "Number", value: "0000 0000 0000 0000", concealed: true }] }, 1100),
+  secret("Travel card", { template: "card", expires: new Date(now + 12 * 24 * HOUR).toISOString().slice(0, 10), fields: [{ label: "Name on card", value: "R. Alder", concealed: false }, { label: "Number", value: "0000 0000 0000 0000", concealed: true }] }, 1100),
   photo("Garden, first frost.jpg", 170, 1300),
   row({ name: "Letter to the council.docx", mime: "application/x-document", size: 31_000 }, 1500),
   photo("Blurry thumb.jpg", 60, 90, { trashed_at: now - 9 * HOUR }),
@@ -78,7 +88,15 @@ const preferences: Launch["preferences"] = {
   theme: (parameters.get("theme") as "light" | "dark" | null) ?? "system",
   auto_lock_minutes: 15,
   clear_clipboard_seconds: 30,
-  keep_everything: true,
+  keep_everything: !parameters.has("ondemand"),
+  lock_on_sleep: true,
+  lock_with_screen: true,
+  lock_on_blur: false,
+  accent: parameters.get("accent") ?? "caramel",
+  start_place: "all",
+  sync_paused: false,
+  sync_minutes: 5,
+  seen_tour: !parameters.has("tour"),
 };
 
 const handlers = new Map<string, Set<(payload: never) => void>>();
@@ -90,6 +108,8 @@ const fail = (code: string, message: string) => Promise.reject({ code, message }
 const inView = (r: Row, view: string) => {
   if (view === "trash") return r.trashed_at !== null;
   if (r.trashed_at !== null) return false;
+  if (view === "conflicts") return r.conflict;
+  if (view === "expiring") return !!r.expires;
   const visual = isPicture(r) || isVideo(r);
   if (view === "media") return visual;
   if (view === "documents") return r.kind === "file" && !visual;
@@ -101,11 +121,12 @@ const inView = (r: Row, view: string) => {
 };
 
 const status = (): SyncStatus => ({
-  state: syncing ? (google ? "idle" : "not-connected") : "off",
+  state: !syncing ? "off" : !google ? "not-connected" : preferences.sync_paused ? "paused" : "idle",
   message: null,
   progress: null,
   last_synced: syncing ? now - 2 * 60_000 : null,
   damaged: 0,
+  waiting: 1,
 });
 
 const find = (id: unknown) => rows.find((r) => r.id === id)!;
@@ -123,6 +144,8 @@ const commands: Record<string, (a: any) => unknown> = {
     open: open ? "v" : null,
     platform: "macos",
     version: "0.1.0",
+    repository: "https://github.com/example/snugg",
+    updates: false,
     preferences,
   }),
   password_strength: ({ password }) => {
@@ -147,12 +170,13 @@ const commands: Record<string, (a: any) => unknown> = {
   overview: () => ({
     name: "Home",
     counts: Object.fromEntries(
-      ["all", "media", "documents", "notes", "secrets", "favorites", "recent", "trash"].map(
+      ["all", "media", "documents", "notes", "secrets", "favorites", "recent", "trash", "conflicts", "expiring"].map(
         (view) => [view, rows.filter((r) => inView(r, view)).length],
       ),
     ),
     collections: collections.map((c) => ({
       ...c,
+      pinned: c.id === "papers",
       count: rows.filter((r) => !r.trashed_at && r.collections.includes(c.id)).length,
     })),
     tags: [...new Set(rows.flatMap((r) => r.tags))].sort(),
@@ -163,6 +187,8 @@ const commands: Record<string, (a: any) => unknown> = {
       (r) =>
         inView(r, query.view) &&
         (!query.collection || r.collections.includes(query.collection)) &&
+        (!query.kind || (query.kind === "pdf" ? r.mime.endsWith("pdf") : r.mime.startsWith(`${query.kind}/`) || r.kind === query.kind)) &&
+        (!query.days || r.created_at > now - query.days * 24 * HOUR) &&
         (!query.tag || r.tags.includes(query.tag)) &&
         words.every((w) => `${r.name} ${r.tags} ${r.body ?? ""}`.toLowerCase().includes(w)),
     );
@@ -191,9 +217,43 @@ const commands: Record<string, (a: any) => unknown> = {
     for (const r of rows.filter((r) => r.trashed_at)) rows.splice(rows.indexOf(r), 1);
   },
   create_note: ({ name, body }) => (rows.unshift(note(name, body, 0)), rows[0]!.id),
-  save_note: ({ id, name, body }) => void Object.assign(find(id), { name, body, excerpt: body }),
+  save_note: ({ id, name, body }) => (Object.assign(find(id), { name, body, excerpt: body }), "v2"),
+  settle: ({ id, version, how }) => {
+    const r = find(id);
+    const other = r.conflicts.find((c) => c.version === version)!;
+    if (how === "both") rows.unshift(note(`${r.name} copy`, other.body ?? "", 0));
+    if (how === "theirs") Object.assign(r, { body: other.body, excerpt: other.body });
+    r.conflicts = r.conflicts.filter((c) => c !== other);
+    r.conflict = r.conflicts.length > 0;
+  },
+  duplicate_items: ({ ids }) => (ids as string[]).map((id) => {
+    const copy = { ...structuredClone(find(id)), id: `item-${serial++}`, name: `${find(id).name} copy`, created_at: Date.now() };
+    rows.unshift(copy);
+    return copy.id;
+  }),
+  generate_password: ({ length, symbols }) => {
+    const letters = `abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789${symbols ? "!#%&*+-=?@_~" : ""}`;
+    return [...crypto.getRandomValues(new Uint8Array(length))].map((n) => letters[n % letters.length]).join("");
+  },
+  full_screen: () => {},
+  open_link: () => {},
+  show_vault_folder: () => {},
+  cancel_import: () => {},
+  import_folder: () => ({ added: [], failed: [], cancelled: true }),
+  storage: () => ({ files: 41, bytes: 214_000_000, elsewhere: 2 }),
+  check_vault: async () => {
+    for (let n = 0; n < 6; n++) (emit("checking", [n, 6]), await wait(200));
+    return { checked: 41, damaged: [], elsewhere: 2 };
+  },
+  set_pinned: ({ ids, pinned }) => each(ids, (r) => (r.pinned = pinned)),
+  free_up: () => 48_200_000,
+  sync_activity: () => [
+    { at: now - 2 * 60_000, problem: false, text: "Sent 2 files, received 1 file" },
+    { at: now - 3 * HOUR, problem: true, text: "Can't reach the internet right now." },
+    { at: now - 26 * HOUR, problem: false, text: "Received changes from another device" },
+  ],
   create_secret: ({ name, secret: s }) => (rows.unshift(secret(name, s, 0)), rows[0]!.id),
-  save_secret: ({ id, name, secret: s }) => void Object.assign(find(id), { name, secret: s, excerpt: s.template }),
+  save_secret: ({ id, name, secret: s }) => (Object.assign(find(id), { name, secret: s, excerpt: s.template, expires: s.expires ?? null }), "v2"),
   create_collection: ({ name }) => (collections.push({ id: name, name }), name),
   rename_collection: ({ id, name }) => void (collections.find((c) => c.id === id)!.name = name),
   delete_collection: ({ id }) => void collections.splice(collections.findIndex((c) => c.id === id), 1),
@@ -205,9 +265,9 @@ const commands: Record<string, (a: any) => unknown> = {
   import_files: async () => {
     for (let n = 0; n < 4; n++) (emit("importing", [n, 4]), await wait(250));
     rows.unshift(photo("New arrival.jpg", 90, 0));
-    return { added: [rows[0]!.id], failed: [] };
+    return { added: [rows[0]!.id], failed: [], cancelled: false };
   },
-  import_dropped: () => ({ added: [], failed: [["Photos Library", "Permission denied"]] }),
+  import_dropped: () => ({ added: [], failed: [["Photos Library", "Permission denied"]], cancelled: false }),
   export_items: ({ ids }) => ids.length,
   back_up: async () => (await wait(800), 0),
   google: () => ({

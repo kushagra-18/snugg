@@ -11,7 +11,7 @@ import {
   type Preferences,
   type SyncStatus,
 } from "./api";
-import { count } from "./format";
+import { bytes, count } from "./format";
 import { click, keep, move, nothing, type Selection } from "./selection";
 
 export type Sort = "added" | "modified" | "name" | "size" | "kind";
@@ -40,6 +40,9 @@ interface State {
   phase: "loading" | "welcome" | "locked" | "open";
   platform: string;
   version: string;
+  repository: string | null;
+  updates: boolean;
+  tour: boolean;
   vaults: KnownVault[];
   vaultId: string | null;
   preferences: Preferences;
@@ -49,6 +52,8 @@ interface State {
   search: string;
   sort: Sort;
   descending: boolean;
+  kind: string | null;
+  days: number | null;
   layout: Layout;
   items: Item[];
   loaded: boolean;
@@ -75,6 +80,11 @@ export const places: Record<string, string> = {
   recent: "Recently Added",
   trash: "Trash",
 };
+/** Places that only show up when there's something in them. */
+export const notices: Record<string, string> = {
+  conflicts: "Edited twice",
+  expiring: "Expiring soon",
+};
 
 const vaultless = {
   overview: null,
@@ -84,7 +94,7 @@ const vaultless = {
   loaded: false,
   selection: nothing,
   open: null,
-  sync: { state: "off", message: null, progress: null, last_synced: null, damaged: 0 },
+  sync: { state: "off", message: null, progress: null, last_synced: null, damaged: 0, waiting: 0 },
   dragging: false,
   importing: null,
   toasts: [],
@@ -97,6 +107,11 @@ export const useStore = create<State>()(() => ({
   phase: "loading",
   platform: "macos",
   version: "",
+  repository: null,
+  updates: false,
+  tour: false,
+  kind: null,
+  days: null,
   vaults: [],
   vaultId: null,
   preferences: {
@@ -104,6 +119,14 @@ export const useStore = create<State>()(() => ({
     auto_lock_minutes: 15,
     clear_clipboard_seconds: 30,
     keep_everything: true,
+    lock_on_sleep: true,
+    lock_with_screen: true,
+    lock_on_blur: false,
+    accent: "caramel",
+    start_place: "all",
+    sync_paused: false,
+    sync_minutes: 5,
+    seen_tour: false,
   },
   sort: "added",
   descending: true,
@@ -121,7 +144,8 @@ const set = useStore.setState;
 let nextToast = 1;
 export function toast(text: string, options: Omit<Toast, "id" | "text"> = {}) {
   const id = nextToast++;
-  set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, ...options }] }));
+  // Saying the same thing twice replaces the first.
+  set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text).slice(-2), { id, text, ...options }] }));
   setTimeout(() => dismiss(id), options.bad || options.action ? 7000 : 3200);
 }
 export const dismiss = (id: number) =>
@@ -144,10 +168,10 @@ let request = 0;
 export async function refresh() {
   if (get().phase !== "open") return;
   const mine = ++request;
-  const { place, search, sort, descending } = get();
+  const { place, search, sort, descending, kind, days } = get();
   const [overview, items] = await Promise.all([
     api.overview(),
-    api.list({ ...place, search, sort, descending }),
+    api.list({ ...place, search, sort, descending, kind, days }),
   ]).catch((error) => {
     if (failure(error).code !== "locked") throw error;
     return [null, null] as const;
@@ -180,20 +204,30 @@ export async function start() {
   set({
     platform: launch.platform,
     version: launch.version,
+    repository: launch.repository,
+    updates: launch.updates,
     vaults: launch.vaults,
     preferences: launch.preferences,
     vaultId: launch.open ?? next ?? launch.last_vault ?? launch.vaults[0]?.id ?? null,
   });
   if (launch.open) await enter(launch.open);
   else set({ phase: launch.vaults.length && next !== ADDING ? "locked" : "welcome" });
+  if (!launch.vaults.length && !launch.preferences.seen_tour) set({ tour: true });
 }
 
 export async function enter(id: string) {
   const [{ vaults, open }, sync] = await Promise.all([api.launch(), api.syncStatus()]);
   // It may have locked itself while someone was writing down a recovery key.
   const phase = open === id ? "open" : "locked";
-  set({ ...vaultless, vaults, vaultId: id, sync, phase });
+  const start = get().preferences.start_place;
+  const view = start in places ? start : "all";
+  set({ ...vaultless, place: { ...vaultless.place, view }, vaults, vaultId: id, sync, phase });
   await refresh();
+  const expiring = get().overview?.counts.expiring;
+  if (expiring)
+    toast(`${count(expiring, "secret")} ${expiring === 1 ? "expires" : "expire"} soon`, {
+      action: { label: "Show", run: () => go({ view: "expiring" }) },
+    });
 }
 
 export function forget() {
@@ -206,6 +240,11 @@ export function forget() {
     vaultId: next && next !== ADDING ? next : s.vaultId,
   }));
   backend.discard();
+}
+
+function whenOnline(handler: () => void) {
+  window.addEventListener("online", handler);
+  return () => window.removeEventListener("online", handler);
 }
 
 export function listenToBackend() {
@@ -221,6 +260,8 @@ export function listenToBackend() {
     backend.on("drag", (dragging) => set({ dragging })),
     backend.on("dropped", () => void bringIn(api.importDropped(get().place.collection))),
     backend.on("importing", (importing) => set({ importing })),
+    backend.on("menu", run),
+    whenOnline(() => get().sync.state === "offline" && void api.syncNow()),
   ];
   return () => stops.forEach((stop) => stop());
 }
@@ -235,7 +276,14 @@ export function go(place: Partial<Place>) {
     loaded: false,
     selection: nothing,
     open: null,
+    kind: null,
+    days: null,
   });
+  void refresh();
+}
+
+export function setFilter(filter: { kind?: string | null; days?: number | null }) {
+  set({ ...filter, items: [], loaded: false });
   void refresh();
 }
 
@@ -311,6 +359,20 @@ export const restore = (ids: string[]) =>
 export const purge = (ids: string[]) => then(api.purge(ids));
 export const emptyTrash = () => then(api.emptyTrash());
 
+export const duplicate = (ids: string[]) => then(api.duplicate(ids));
+
+export function pin(ids: string[], pinned: boolean, collection: string | null = null) {
+  return then(api.setPinned(ids, collection, pinned));
+}
+
+export async function freeUp(ids: string[] | null) {
+  if (ids) await attempt(api.setPinned(ids, null, false));
+  const freed = await attempt(api.freeUp(ids));
+  if (freed === undefined) return;
+  await refresh();
+  toast(freed ? `Freed ${bytes(freed)}. The files are in your Drive.` : "Nothing to free. These files aren't in your Drive yet.");
+}
+
 export function file(ids: string[], collection: { id: string; name: string }, member: boolean) {
   return then(api.setMembership(ids, collection.id, member), () =>
     toast(member ? `Added to ${collection.name}` : `Removed from ${collection.name}`),
@@ -333,7 +395,9 @@ export async function bringIn(work: Promise<ImportReport>) {
   if (place.view === "trash" && report.added.length) go({ view: "all" });
   await refresh();
   const [first] = report.failed;
-  if (first) {
+  if (report.cancelled) {
+    toast(report.added.length ? `Stopped. ${count(report.added.length, "file")} made it in.` : "Stopped. Nothing was added.");
+  } else if (first) {
     const others = report.failed.length - 1;
     toast(`${first[0]} wasn't added. ${first[1]}${others ? ` (${others} more)` : ""}`, {
       bad: true,
@@ -352,4 +416,43 @@ export async function savePreferences(patch: Partial<Preferences>) {
   const preferences = { ...get().preferences, ...patch };
   set({ preferences });
   await attempt(api.savePreferences(preferences));
+}
+
+// ---------------------------------------------------------------- commands
+
+export async function endTour() {
+  set({ tour: false });
+  if (!get().preferences.seen_tour) await savePreferences({ seen_tour: true });
+}
+
+const focusSearch = () => {
+  show(null);
+  requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#search")?.select());
+};
+
+/** Everything that has a shortcut or a place in the menu bar. */
+const commands: Record<string, () => void> = {
+  settings: () => show({ type: "settings", tab: "general" }),
+  lock: () => void api.lock(),
+  "new-note": () => void newNote(),
+  "new-secret": () => show({ type: "secret-editor", id: null }),
+  "add-files": () => void bringIn(api.importFiles(get().place.collection)),
+  "add-folder": () => void bringIn(api.importFolder(get().place.collection)),
+  find: focusSearch,
+  grid: () => setLayout("grid"),
+  list: () => setLayout("list"),
+  info: toggleInspector,
+};
+const worksOverSheets = ["settings", "lock"];
+
+let latest = { id: "", at: 0 };
+export function run(id: string) {
+  if (id === "tour") return set({ tour: true });
+  if (get().phase !== "open") return;
+  const covered = !!document.querySelector("[role=dialog], [role=menu]");
+  if (covered && !worksOverSheets.includes(id)) return;
+  // The page and the menu bar can both see one key press.
+  if (latest.id === id && Date.now() - latest.at < 200) return;
+  latest = { id, at: Date.now() };
+  commands[id]?.();
 }

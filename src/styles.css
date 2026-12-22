@@ -20,6 +20,7 @@
   --veil: #40383047;
   --lift: 0 1px 1px #4038300a, 0 8px 28px #40383024;
   --sheet: #fffefb;
+  --bezel: #403830;
   --nib-shadow: #4038300f;
   --nib-fur: #b98f68;
   --nib-fur-light: #cfa67e;
@@ -50,6 +51,7 @@
   --veil: #0000007a;
   --lift: 0 1px 1px #0003, 0 10px 32px #00000066;
   --sheet: #3a3630;
+  --bezel: #6b6359;
   --nib-shadow: #00000033;
   --nib-fur: #a98058;
   --nib-fur-light: #c0966d;
@@ -58,6 +60,14 @@
   --nib-cream: #ecdcc8;
   --nib-blush: #cc8c74;
 }
+
+/* Other accents. Each keeps at least 4.5:1 against the text drawn on it. */
+:root[data-accent="sage"] { --accent: #56714f; --tint: #dfe6da; }
+:root[data-accent="slate"] { --accent: #51677a; --tint: #dde4e9; }
+:root[data-accent="plum"] { --accent: #7c5873; --tint: #eadfe7; }
+:root[data-theme="dark"][data-accent="sage"] { --accent: #9bb297; --tint: #374035; }
+:root[data-theme="dark"][data-accent="slate"] { --accent: #9fb3c4; --tint: #343d45; }
+:root[data-theme="dark"][data-accent="plum"] { --accent: #c6a3bb; --tint: #43363f; }
 
 @theme inline {
   --color-*: initial;
@@ -147,6 +157,9 @@
   ::-webkit-scrollbar {
     width: 11px;
     height: 11px;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
     background: var(--line-strong);

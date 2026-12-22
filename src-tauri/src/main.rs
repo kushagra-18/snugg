@@ -148,6 +148,7 @@ fn main() {
             commands::free_up,
             commands::show_vault_folder,
             commands::open_link,
+            commands::full_screen,
             commands::update_app,
             commands::sync_activity
         ])

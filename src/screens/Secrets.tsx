@@ -1,12 +1,14 @@
-import { Eye, EyeOff, Minus, Pencil, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Dices, Eye, EyeOff, Minus, Paperclip, Pencil, Plus, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-import { api, type Secret, type SecretField } from "../lib/api";
-import { secretTypes } from "../lib/format";
-import { attempt, refresh, show, useStore } from "../lib/store";
+import { api, type Item, type Secret, type SecretField } from "../lib/api";
+import { expiry, secretTypes } from "../lib/format";
+import { attempt, refresh, show, toast, useStore } from "../lib/store";
 import { Button, cx, field as fieldLook, IconButton, Input, Sheet } from "../ui/controls";
 import { secretIcon } from "../ui/ItemArt";
-import { SecretRow, useDetail } from "./Inspector";
+import { ConflictNotice } from "./Conflict";
+import { Generator } from "./Generator";
+import { Attachments, SecretRow, useDetail } from "./Inspector";
 
 const f = (label: string, concealed = false): SecretField => ({ label, value: "", concealed });
 
@@ -15,13 +17,25 @@ const templates: Record<string, { name: string; fields: SecretField[] }> = {
   "api-key": { name: "Service", fields: [f("Key", true), f("Environment")] },
   "ssh-key": { name: "Server or purpose", fields: [f("Private key", true), f("Public key"), f("Passphrase", true)] },
   env: { name: "Project", fields: [f("Variables", true)] },
-  card: { name: "Bank", fields: [f("Name on card"), f("Number", true), f("Expires"), f("Security code", true)] },
+  card: { name: "Bank", fields: [f("Name on card"), f("Number", true), f("Security code", true), f("PIN", true)] },
+  bank: { name: "Bank", fields: [f("Account holder"), f("Account number", true), f("Sort code or routing number"), f("IBAN", true)] },
+  wifi: { name: "Network name", fields: [f("Password", true), f("Security")] },
+  codes: { name: "Account", fields: [f("Recovery codes", true)] },
+  license: { name: "Software", fields: [f("License key", true), f("Licensed to"), f("Version")] },
+  identity: { name: "Document", fields: [f("Full name"), f("Number", true), f("Issued by")] },
   other: { name: "What it's for", fields: [f("Value", true)] },
 };
 
 /** Fields that hold more than a line, by nature. */
 const tall = (template: string, label: string) =>
-  template === "env" || (template === "ssh-key" && label !== "Passphrase");
+  template === "env" ||
+  label === "Recovery codes" || (template === "ssh-key" && label !== "Passphrase");
+
+/** Kinds where a made-up value is what you want. */
+const inventable = (field: SecretField) => field.concealed && /password|passphrase/i.test(field.label);
+
+/** Short enough to sit under an icon. */
+const short: Record<string, string> = { env: "Env", card: "Card", bank: "Bank", codes: "Codes", license: "License", identity: "Identity", other: "Other" };
 
 export function SecretCard({ id }: { id: string }) {
   const detail = useDetail(id);
@@ -36,14 +50,23 @@ export function SecretCard({ id }: { id: string }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg leading-5 font-semibold">{detail.name}</p>
-          <p className="text-soft">{secretTypes[detail.secret.template] ?? "Secret"}</p>
+          <p className="text-soft">
+            {secretTypes[detail.secret.template] ?? "Secret"}
+            {detail.expires && (
+              <span className={cx(expiry(detail.expires).soon && "text-danger")}> · {expiry(detail.expires).text}</span>
+            )}
+          </p>
         </div>
       </div>
+      <ConflictNotice item={detail} className="mx-5 mb-3" />
       <div className="mx-5 divide-y divide-line overflow-y-auto border-y border-line">
         {filled.map(({ field, index }) => (
           <SecretRow key={index} id={id} index={index} field={field} />
         ))}
       </div>
+      {detail.attachments.length > 0 && (
+        <div className="px-5 pt-2"><Attachments items={detail.attachments} /></div>
+      )}
       {detail.note && <p className="selectable px-5 pt-3 whitespace-pre-wrap text-soft">{detail.note}</p>}
       <footer className="flex justify-between px-5 py-4">
         <Button onClick={() => show({ type: "secret-editor", id })}>
@@ -67,6 +90,7 @@ function FieldEditor({
   onRemove: () => void;
 }) {
   const [shown, setShown] = useState(!field.value);
+  const [making, setMaking] = useState(false);
   const hidden = field.concealed && !shown;
   const props = {
     value: field.value,
@@ -85,6 +109,11 @@ function FieldEditor({
           onChange={(e) => onChange({ ...field, label: e.target.value })}
           className="min-w-0 flex-1 bg-transparent text-sm font-medium text-soft outline-none focus:text-ink"
         />
+        {inventable(field) && (
+          <button type="button" aria-expanded={making} onClick={() => setMaking(!making)} className="flex items-center gap-1 rounded-sm px-1 text-sm text-accent hover:bg-hover">
+            <Dices size={13} /> Make one
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onChange({ ...field, concealed: !field.concealed })}
@@ -122,6 +151,15 @@ function FieldEditor({
           </button>
         )}
       </div>
+      {making && (
+        <Generator
+          onUse={(value) => {
+            onChange({ ...field, value });
+            setShown(true);
+            setMaking(false);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -134,10 +172,18 @@ export function SecretEditor({ id }: { id: string | null }) {
     id ? null : { template: "login", fields: templates.login!.fields },
   );
   const [busy, setBusy] = useState(false);
+  const [attached, setAttached] = useState<Item[] | null>(id ? null : []);
+  /** The version being edited. Noted once, when editing starts. */
+  const base = useRef<string | null>(null);
 
   useEffect(() => {
     if (id) void attempt(api.secret(id)).then((s) => (s ? setSecret(s) : show(null)));
   }, [id]);
+  useEffect(() => {
+    if (!detail || base.current !== null) return;
+    base.current = detail.version ?? "";
+    setAttached(detail.attachments);
+  }, [detail]);
   if (!secret || (id && !detail)) return null;
 
   const title = name ?? detail?.name ?? "";
@@ -154,22 +200,32 @@ export function SecretEditor({ id }: { id: string | null }) {
       typed.delete(x.label);
       return kept ?? x;
     });
-    setSecret({ template, fields: [...fields, ...typed.values()] });
+    setSecret({ ...secret, template, fields: [...fields, ...typed.values()] });
   };
   const save = async () => {
     setBusy(true);
     const clean = {
       ...secret,
+      expires: secret.expires || null,
+      attachments: attached?.map((a) => a.id) ?? secret.attachments,
       fields: secret.fields
         .filter((x) => x.value.trim())
         .map((x) => ({ ...x, label: x.label.trim() || "Value" })),
     };
-    const saved = id ? api.saveSecret(id, title, clean) : api.createSecret(title, clean, collection);
+    const saved = id ? api.saveSecret(id, title, clean, base.current ?? "") : api.createSecret(title, clean, collection);
     const ok = await attempt(saved.then(() => true));
     setBusy(false);
     if (!ok) return;
     show(null);
     await refresh();
+  };
+
+  const attach = async () => {
+    const report = await attempt(api.importFiles(collection));
+    if (!report) return;
+    const added = await Promise.all(report.added.map((file) => attempt(api.item(file))));
+    setAttached([...(attached ?? []), ...added.filter((a) => a !== undefined)]);
+    if (report.failed[0]) toast(`Couldn't add ${report.failed[0][0]}. ${report.failed[0][1]}`, { bad: true });
   };
 
   return (
@@ -200,7 +256,7 @@ export function SecretEditor({ id }: { id: string | null }) {
                     )}
                   >
                     <Icon size={17} strokeWidth={1.8} className={on ? "text-accent" : undefined} />
-                    {template === "env" ? "Env" : secretTypes[template]}
+                    {short[template] ?? secretTypes[template]}
                   </button>
                 );
               })}
@@ -230,6 +286,28 @@ export function SecretEditor({ id }: { id: string | null }) {
           >
             <Plus size={14} /> Add a field
           </Button>
+          <div className="flex items-center gap-3 border-t border-line pt-3">
+            <label htmlFor="expires" className="flex-1">Expires</label>
+            <input
+              id="expires"
+              type="date"
+              value={secret.expires ?? ""}
+              onChange={(e) => setSecret({ ...secret, expires: e.target.value || null })}
+              className={cx(fieldLook, "h-7 w-36!")}
+            />
+          </div>
+          <div className="pb-1">
+            <div className="flex items-center gap-3">
+              <span className="flex-1">Attached files</span>
+              <Button onClick={() => void attach()}><Paperclip size={13} /> Attach…</Button>
+            </div>
+            {attached?.map((file) => (
+              <div key={file.id} className="mt-1 flex h-7 items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-soft">{file.name}</span>
+                <IconButton label={`Detach ${file.name}`} onClick={() => setAttached(attached.filter((a) => a !== file))}><X size={13} /></IconButton>
+              </div>
+            ))}
+          </div>
         </div>
         <footer className="flex justify-end gap-2 px-5 py-4">
           <Button onClick={() => show(null)}>Cancel</Button>

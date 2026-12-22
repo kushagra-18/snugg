@@ -649,6 +649,12 @@ fn safe_link(address: &str) -> bool {
 #[cfg(feature = "updater")]
 pub struct Feed(pub tauri::Url);
 
+#[tauri::command(async)]
+pub fn full_screen(window: tauri::Window, on: bool) -> Outcome<()> {
+    let changed = window.set_fullscreen(on);
+    Ok(changed.map_err(|_| Error::Invalid("Couldn't change the window.".into()))?)
+}
+
 /// Installs a signed update, if there is one. Only ever runs when asked.
 #[cfg(feature = "updater")]
 #[tauri::command]

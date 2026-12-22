@@ -1,10 +1,10 @@
-import { Info, RefreshCw, Shield, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, Cloud as CloudIcon, HardDrive, Info, Shield, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Wordmark } from "../brand/Wordmark";
-import { api, backend, failure, type Google, type Progress } from "../lib/api";
-import { bytes, count } from "../lib/format";
-import { attempt, forget, refresh, savePreferences, show, start, toast, useStore } from "../lib/store";
+import { type Activity, api, backend, type Checkup, failure, type Google, type Progress, type Storage } from "../lib/api";
+import { ago, bytes, count } from "../lib/format";
+import { attempt, forget, freeUp, places, refresh, run, savePreferences, setLayout, show, start, toast, useStore } from "../lib/store";
 import { Button, Choice, cx, Input, Labelled, PasswordInput, Sheet, Toggle } from "../ui/controls";
 import { ConnectGoogle, GoogleClientForm, NewPassword, Problem, RecoveryKeyStep } from "./Setup";
 import { describeSync } from "./Sidebar";
@@ -33,12 +33,16 @@ const seconds: [string, string][] = [
   ["0", "Never"],
 ];
 
+const accents = [
+  ["caramel", "Caramel", "#a5805c"],
+  ["sage", "Sage", "#748f6d"],
+  ["slate", "Slate", "#6f879b"],
+  ["plum", "Plum", "#98728e"],
+] as const;
+
 function General() {
-  const { preferences: p, overview } = useStore();
+  const { preferences: p, overview, layout } = useStore();
   const [name, setName] = useState(overview?.name ?? "");
-  const [backing, setBacking] = useState<Progress | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => backend.on("backing-up", setBacking), []);
   const rename = () => {
     if (name.trim() && name !== overview?.name) void attempt(api.renameVault(name).then(refresh));
     else setName(overview?.name ?? "");
@@ -64,12 +68,85 @@ function General() {
           options={[["system", "Match system"], ["light", "Light"], ["dark", "Dark"]]}
         />
       </Line>
+      <Line title="Accent">
+        <div role="radiogroup" aria-label="Accent" className="flex gap-2">
+          {accents.map(([id, label, color]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={p.accent === id}
+              aria-label={label}
+              title={label}
+              onClick={() => void savePreferences({ accent: id })}
+              className={cx("size-5 rounded-full", p.accent === id && "shadow-[0_0_0_2px_var(--bg),0_0_0_4px_var(--accent)]")}
+              style={{ background: color }}
+            />
+          ))}
+        </div>
+      </Line>
+      <Line title="After unlocking, show">
+        <Choice
+          label="After unlocking, show"
+          value={p.start_place}
+          onChange={(start_place) => void savePreferences({ start_place })}
+          options={Object.entries(places).filter(([id]) => id !== "trash")}
+        />
+      </Line>
+      <Line title="Show things as">
+        <Choice
+          label="Show things as"
+          value={layout}
+          onChange={setLayout}
+          options={[["grid", "Grid"], ["list", "List"]]}
+        />
+      </Line>
+    </>
+  );
+}
+
+function StoragePanel() {
+  const { sync, revision, preferences: p } = useStore();
+  const [storage, setStorage] = useState<Storage | null>(null);
+  const [backing, setBacking] = useState<Progress | null>(null);
+  const [checking, setChecking] = useState<[number, number] | null>(null);
+  const [result, setResult] = useState<Checkup | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => backend.on("backing-up", setBacking), []);
+  useEffect(() => backend.on("checking", setChecking), []);
+  useEffect(() => void attempt(api.storage()).then((s) => s && setStorage(s)), [revision]);
+  const syncing = sync.state !== "off";
+  if (!storage) return null;
+  return (
+    <>
+      <Line
+        title="On this computer"
+        text={`${count(storage.files, "encrypted file")}, ${bytes(storage.bytes)}${storage.elsewhere ? `. ${count(storage.elsewhere, "more is", "more are")} only in your Drive` : ""}`}
+      >
+        <Button onClick={() => void attempt(api.showVaultFolder())}>Show folder</Button>
+      </Line>
+      {syncing && (
+        <>
+          <Line title="Keep every file on this computer" text="Turn off to download files only when you open them.">
+            <Toggle
+              aria-label="Keep every file on this computer"
+              checked={p.keep_everything}
+              onCheckedChange={(keep_everything) => void savePreferences({ keep_everything })}
+            />
+          </Line>
+          {!p.keep_everything && (
+            <Line title="Free up space" text="Removes downloads your Drive already has. Files you always keep here stay.">
+              <Button onClick={() => void freeUp(null)}>Free up</Button>
+            </Line>
+          )}
+        </>
+      )}
       <Line
         title="Back up"
         text={
           busy && backing?.total
             ? `Copying ${backing.done + 1} of ${backing.total}`
-            : "An encrypted copy of the whole vault, in any folder you like."
+            : "An encrypted copy of the whole vault. Syncing isn't a backup: deletions sync too."
         }
       >
         <Button
@@ -87,6 +164,34 @@ function General() {
           Choose folder…
         </Button>
       </Line>
+      <Line
+        title="Check everything"
+        text={
+          checking && busy
+            ? `Checking ${checking[0] + 1} of ${checking[1]}`
+            : result
+              ? result.damaged.length
+                ? `Damaged: ${result.damaged.join(", ")}`
+                : `${count(result.checked, "file")} checked, all intact.${result.elsewhere ? ` ${count(result.elsewhere, "file")} in your Drive ${result.elsewhere === 1 ? "wasn't" : "weren't"} checked.` : ""}`
+              : "Opens each file to make sure it's undamaged."
+        }
+      >
+        <Button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const found = await attempt(api.check());
+            setBusy(false);
+            setChecking(null);
+            if (found) setResult(found);
+          }}
+        >
+          Check
+        </Button>
+      </Line>
+      <p className="py-3 text-sm text-soft">
+        To restore a backup, choose “Add a vault” from the vault menu, then “Open an existing vault”.
+      </p>
     </>
   );
 }
@@ -108,13 +213,24 @@ function Security() {
           options={minutes}
         />
       </Line>
-      <Line title="Clear copied secrets after">
+      <Line title="Clear copied secrets after" text="Clipboard managers may keep their own copy.">
         <Choice
           label="Clear copied secrets after"
           value={String(p.clear_clipboard_seconds)}
           onChange={(v) => void savePreferences({ clear_clipboard_seconds: Number(v) })}
           options={seconds}
         />
+      </Line>
+      <Line title="Lock when the computer sleeps">
+        <Toggle aria-label="Lock when the computer sleeps" checked={p.lock_on_sleep} onCheckedChange={(lock_on_sleep) => void savePreferences({ lock_on_sleep })} />
+      </Line>
+      {platform === "macos" && (
+        <Line title="Lock with the screen">
+          <Toggle aria-label="Lock with the screen" checked={p.lock_with_screen} onCheckedChange={(lock_with_screen) => void savePreferences({ lock_with_screen })} />
+        </Line>
+      )}
+      <Line title="Lock when I switch to another app">
+        <Toggle aria-label="Lock when I switch to another app" checked={p.lock_on_blur} onCheckedChange={(lock_on_blur) => void savePreferences({ lock_on_blur })} />
       </Line>
       {platform === "macos" && (
         <Line
@@ -240,7 +356,37 @@ function RemoveVault({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Sync() {
+const intervals: [string, string][] = [
+  ["1", "Every minute"],
+  ["5", "Every 5 minutes"],
+  ["15", "Every 15 minutes"],
+  ["60", "Every hour"],
+];
+
+function SyncHistory() {
+  const sync = useStore((s) => s.sync);
+  const [lines, setLines] = useState<Activity[]>([]);
+  useEffect(() => void attempt(api.syncActivity()).then((l) => l && setLines(l)), [sync.state, sync.last_synced]);
+  return (
+    <div className="py-3">
+      <h3 className="mb-1 text-sm font-semibold text-soft">Activity</h3>
+      {lines.length ? (
+        <ul>
+          {lines.slice(0, 20).map((line, n) => (
+            <li key={n} className="flex gap-3 py-1 text-sm">
+              <span className={cx("min-w-0 flex-1", line.problem && "text-danger")}>{line.text}</span>
+              <span className="shrink-0 text-soft">{ago(line.at)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-soft">Nothing since you unlocked.</p>
+      )}
+    </div>
+  );
+}
+
+function Cloud() {
   const { sync, preferences: p } = useStore();
   const [google, setGoogle] = useState<Google | null>(null);
   const [advanced, setAdvanced] = useState(false);
@@ -270,13 +416,24 @@ function Sync() {
           onCheckedChange={(enabled) => void attempt(api.setSync(enabled))}
         />
       </Line>
-      <Line title="Keep every file on this computer" text="Turn off to download files only when you open them.">
-        <Toggle
-          aria-label="Keep every file on this computer"
-          checked={p.keep_everything}
-          onCheckedChange={(keep_everything) => void savePreferences({ keep_everything })}
-        />
-      </Line>
+      {on && (
+        <>
+          <Line title="Check for changes" text="While Snugg is open and unlocked.">
+            <Choice
+              label="Check for changes"
+              value={String(p.sync_minutes)}
+              onChange={(v) => void savePreferences({ sync_minutes: Number(v) })}
+              options={intervals}
+            />
+          </Line>
+          <Line title={sync.last_synced ? `Last synced ${ago(sync.last_synced)}` : "Not synced yet"}>
+            <Button onClick={() => void savePreferences({ sync_paused: !p.sync_paused })}>{p.sync_paused ? "Resume" : "Pause"}</Button>
+            <Button className="-ml-3" disabled={p.sync_paused || sync.state === "syncing"} onClick={() => void api.syncNow()}>
+              {sync.state === "error" || sync.state === "offline" || sync.state === "full" ? "Try again" : "Sync now"}
+            </Button>
+          </Line>
+        </>
+      )}
       <Line
         title="Google account"
         text={
@@ -287,6 +444,7 @@ function Sync() {
       >
         <Button onClick={() => void attempt(api.disconnectGoogle()).then(load)}>Disconnect</Button>
       </Line>
+      {on && <SyncHistory />}
       <div className="py-2.5">
         <Button look="quiet" className="-ml-3" onClick={() => setAdvanced(!advanced)}>
           Use my own Google client
@@ -301,23 +459,59 @@ function Sync() {
   );
 }
 
-const About = () => (
-  <div className="grid h-full place-items-center pb-6 text-center">
-    <div>
-      <Wordmark height={26} className="mx-auto" />
-      <p className="mt-2 text-soft">Your little safe. Everywhere.</p>
-      <p className="mt-4 text-sm text-soft">Version {useStore.getState().version}</p>
-      <p className="mt-1 max-w-64 text-sm text-soft">
-        Free software under the GPL. No account, no tracking, and no server of ours to trust.
-      </p>
-    </div>
-  </div>
+const Out = ({ to, children }: { to: string; children: ReactNode }) => (
+  <button type="button" onClick={() => void attempt(api.openLink(to))} className="flex h-7 items-center gap-1.5 rounded-md px-2 text-soft hover:bg-hover hover:text-ink">
+    {children} <ArrowUpRight size={12} className="text-faint" />
+  </button>
 );
+
+function About() {
+  const { version, repository, updates } = useStore();
+  const [looking, setLooking] = useState(false);
+  return (
+    <div className="grid h-full place-items-center pb-2 text-center">
+      <div>
+        <Wordmark height={26} className="mx-auto" />
+        <p className="mt-3 text-sm text-soft">Version {version}</p>
+        <p className="mx-auto mt-1 max-w-72 text-sm text-soft">
+          Free software under the GPL. No account, no tracking, and no server of ours to trust. Nobody
+          independent has audited it yet.
+        </p>
+        <div className="mt-4 flex justify-center gap-2">
+          <Button onClick={() => (show(null), run("tour"))}>Show the tour</Button>
+          {updates && (
+            <Button
+              busy={looking}
+              onClick={async () => {
+                setLooking(true);
+                const found = await attempt(api.update());
+                setLooking(false);
+                if (found === false) toast("You have the newest version");
+              }}
+            >
+              Check for updates
+            </Button>
+          )}
+        </div>
+        {repository && (
+          <div className="mx-auto mt-4 flex max-w-80 flex-wrap justify-center">
+            <Out to={repository}>Source code</Out>
+            <Out to={`${repository}/graphs/contributors`}>Contributors</Out>
+            <Out to={`${repository}/blob/main/LICENSE`}>License</Out>
+            <Out to={`${repository}/blob/main/docs/THREAT_MODEL.md`}>Security design</Out>
+            <Out to={`${repository}/security/advisories/new`}>Report a vulnerability</Out>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const tabs = [
   ["general", "General", SlidersHorizontal, General],
   ["security", "Security", Shield, Security],
-  ["sync", "Sync", RefreshCw, Sync],
+  ["storage", "Storage", HardDrive, StoragePanel],
+  ["cloud", "Cloud", CloudIcon, Cloud],
   ["about", "About", Info, About],
 ] as const;
 
@@ -325,7 +519,7 @@ export function Settings({ tab }: { tab: string }) {
   const Panel = tabs.find(([id]) => id === tab)?.[3] ?? General;
   return (
     <Sheet title="Settings" onClose={() => show(null)} width={620} bare>
-      <div className="flex h-[430px]">
+      <div className="flex h-[470px]">
         <div role="tablist" aria-orientation="vertical" className="w-40 shrink-0 space-y-px bg-side p-2.5">
           <p className="px-2 pt-1 pb-2 text-lg font-semibold">Settings</p>
           {tabs.map(([id, label, Icon]) => (

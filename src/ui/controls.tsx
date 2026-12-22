@@ -27,7 +27,7 @@ export function Button({
   children,
   disabled,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentProps<"button"> & {
   look?: keyof typeof looks;
   busy?: boolean;
   large?: boolean;

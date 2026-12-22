@@ -5,7 +5,7 @@ import { Mascot } from "../brand/Mascot";
 import { Wordmark } from "../brand/Wordmark";
 import { api, backend, type Credential, failure, type FoundVault, type Progress } from "../lib/api";
 import { day } from "../lib/format";
-import { enter, useStore } from "../lib/store";
+import { enter, useStore, run } from "../lib/store";
 import { Button, cx, IconButton, Input, Labelled, PasswordInput } from "../ui/controls";
 
 /** A calm page with one column, used before a vault is open. */
@@ -271,7 +271,7 @@ export function GoogleClientForm({ onSaved }: { onSaved: () => void }) {
     >
       <p className="text-soft">
         This build doesn't include a Google client, so it needs yours. The guide in
-        docs/GOOGLE_DRIVE.md takes about ten minutes.
+        docs/GOOGLE_DRIVE_SETUP.md takes about ten minutes.
       </p>
       <Labelled label="Client ID">
         <Input value={id} onChange={(e) => setId(e.target.value)} className="font-mono text-sm" />
@@ -641,7 +641,10 @@ export function Welcome({ onCancel }: { onCancel?: () => void }) {
             Open an existing vault
           </Button>
         </div>
-        <Wordmark height={17} className="mx-auto mt-14 text-faint" />
+        <Button look="quiet" className="mt-3" onClick={() => run("tour")}>
+          See how it works
+        </Button>
+        <Wordmark height={17} className="mx-auto mt-10 text-faint" />
       </div>
     </Page>
   );

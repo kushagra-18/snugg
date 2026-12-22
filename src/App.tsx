@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 
 import { api } from "./lib/api";
 import { drawMissingPosters } from "./lib/posters";
-import { dismiss, listenToBackend, start, useStore } from "./lib/store";
+import { dismiss, endTour, listenToBackend, start, useStore } from "./lib/store";
 import { Library } from "./screens/Library";
 import { Welcome } from "./screens/Setup";
+import { Tour } from "./screens/Tour";
 import { Unlock } from "./screens/Unlock";
 import { cx } from "./ui/controls";
 
@@ -21,6 +22,8 @@ function useTheme() {
     system.addEventListener("change", apply);
     return () => system.removeEventListener("change", apply);
   }, [theme]);
+  const accent = useStore((s) => s.preferences.accent);
+  useEffect(() => void (document.documentElement.dataset.accent = accent), [accent]);
 }
 
 /** Tells the core about real input, so it knows when to lock. */
@@ -76,6 +79,7 @@ export function App() {
   const phase = useStore((s) => s.phase);
   const vaults = useStore((s) => s.vaults);
   const items = useStore((s) => s.items);
+  const tour = useStore((s) => s.tour);
   const [problem, setProblem] = useState("");
   useTheme();
   useActivity();
@@ -95,6 +99,7 @@ export function App() {
       )}
       {phase === "locked" && <Unlock />}
       {phase === "open" && <Library />}
+      {tour && <Tour onDone={() => void endTour()} />}
       <Toasts />
     </>
   );

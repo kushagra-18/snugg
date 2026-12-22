@@ -1,6 +1,8 @@
 import {
   ChevronsUpDown,
+  CalendarClock,
   CircleAlert,
+  CirclePause,
   Clock,
   Cloud,
   CloudOff,
@@ -14,18 +16,20 @@ import {
   LaptopMinimal,
   Lock,
   Pencil,
+  Pin,
   Plus,
   RefreshCw,
   Settings,
   StickyNote,
   Trash2,
+  TriangleAlert,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
 import { Wordmark } from "../brand/Wordmark";
 import { api, type SyncStatus } from "../lib/api";
 import { ago, count, shortcut } from "../lib/format";
-import { attempt, go, leaveFor, places, refresh, show, useStore } from "../lib/store";
+import { attempt, go, leaveFor, notices, pin, places, refresh, show, useStore } from "../lib/store";
 import { Confirm, cx, type Entry, IconButton, Menu, RightClick } from "../ui/controls";
 import { EmptyTrash } from "./EmptyTrash";
 
@@ -38,6 +42,8 @@ const icons: Record<string, ComponentType<{ size?: number; className?: string }>
   favorites: Heart,
   recent: Clock,
   trash: Trash2,
+  conflicts: TriangleAlert,
+  expiring: CalendarClock,
 };
 
 function Row({
@@ -109,16 +115,19 @@ export function describeSync(sync: SyncStatus): { text: string; icon: ReactNode;
       return { text: "On this computer only", icon: <LaptopMinimal size={14} /> };
     case "syncing": {
       const p = sync.progress;
-      const verb = p?.phase === "receiving" ? "Receiving" : "Sending";
       return {
-        text: p?.total ? `${verb} ${p.done + 1} of ${p.total}` : "Checking Drive",
+        text: p?.total ? `Syncing ${count(Math.max(1, p.total - p.done), "item")}` : "Checking Drive",
         icon: <RefreshCw size={14} className="animate-spin [animation-duration:1.8s]" />,
       };
     }
     case "offline":
-      return { text: "Offline. Will sync later", icon: <CloudOff size={14} /> };
+      return { text: "Offline. Changes saved here", icon: <CloudOff size={14} /> };
+    case "paused":
+      return { text: "Sync paused", icon: <CirclePause size={14} /> };
+    case "full":
+      return { text: "Google Drive is full", icon: <CircleAlert size={14} />, bad: true };
     case "not-connected":
-      return { text: "Drive needs connecting", icon: <CloudOff size={14} />, bad: true };
+      return { text: "Reconnect Google Drive", icon: <CloudOff size={14} />, bad: true };
     case "error":
       return { text: "Sync ran into a problem", icon: <CircleAlert size={14} />, bad: true };
     default:
@@ -129,7 +138,7 @@ export function describeSync(sync: SyncStatus): { text: string; icon: ReactNode;
           bad: true,
         };
       return {
-        text: sync.last_synced ? `Synced ${ago(sync.last_synced)}` : "Ready to sync",
+        text: sync.waiting ? `${count(sync.waiting, "item")} waiting to sync` : sync.last_synced ? "Everything is synced" : "Ready to sync",
         icon: <Cloud size={14} />,
       };
   }
@@ -140,6 +149,7 @@ export function Sidebar() {
   const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [emptying, setEmptying] = useState(false);
+  const keepsAll = useStore((s) => s.preferences.keep_everything);
   const status = describeSync(sync);
 
   const deleteCollection = async (id: string) => {
@@ -210,6 +220,16 @@ export function Sidebar() {
           );
         })}
 
+        {Object.entries(notices).map(([view, label]) => {
+          const Icon = icons[view]!;
+          const active = place.view === view && !place.collection && !place.tag;
+          const number = overview?.counts[view];
+          if (!number && !active) return null;
+          return (
+            <Row key={view} icon={<Icon size={15} />} label={label} number={number} active={active} onClick={() => go({ view })} />
+          );
+        })}
+
         <div className="flex items-center justify-between pt-4 pb-0.5 pl-2">
           <h2 className="text-sm font-semibold text-soft">Collections</h2>
           <IconButton label="New collection" className="size-6!" onClick={() => setEditing("new")}>
@@ -237,6 +257,13 @@ export function Sidebar() {
               onClick={() => go({ collection: c.id })}
               entries={[
                 { label: "Rename", icon: <Pencil size={14} />, run: () => setTimeout(() => setEditing(c.id)) },
+                ...(sync.state !== "off" && !keepsAll
+                  ? [{
+                      label: c.pinned ? "Don't always keep here" : "Always keep here",
+                      icon: <Pin size={14} />,
+                      run: () => void pin([], !c.pinned, c.id),
+                    }]
+                  : []),
                 {
                   label: "Delete collection…",
                   icon: <Trash2 size={14} />,
@@ -280,12 +307,8 @@ export function Sidebar() {
       <footer className="border-t border-line-strong/60 px-2.5 py-2">
         <button
           type="button"
-          title={sync.message ?? undefined}
-          onClick={() =>
-            sync.state === "idle" || sync.state === "offline"
-              ? void api.syncNow()
-              : show({ type: "settings", tab: "sync" })
-          }
+          title={sync.message ?? (sync.last_synced ? `Last synced ${ago(sync.last_synced)}` : undefined)}
+          onClick={() => show({ type: "settings", tab: "cloud" })}
           className={cx(
             "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover",
             status.bad ? "text-danger" : "text-soft",

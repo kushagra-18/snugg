@@ -1,11 +1,12 @@
-import { Check, Copy, Eye, EyeOff, Heart, X } from "lucide-react";
+import { Check, Copy, Download, Eye, EyeOff, Heart, Paperclip, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { api, type Item, type ItemDetail, type SecretField } from "../lib/api";
-import { bytes, count, kindOf, moment } from "../lib/format";
-import { attempt, favorite, openItem, refresh, selectedItems, toast, useStore } from "../lib/store";
+import { bytes, count, expiry, kindOf, moment } from "../lib/format";
+import { attempt, exportItems, favorite, openItem, refresh, selectedItems, toast, trash, useStore } from "../lib/store";
 import { cx, IconButton } from "../ui/controls";
 import { ItemArt } from "../ui/ItemArt";
+import { ConflictNotice } from "./Conflict";
 
 export function useDetail(id: string | null): ItemDetail | null {
   const revision = useStore((s) => s.revision);
@@ -73,6 +74,22 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
+export function Attachments({ items }: { items: Item[] }) {
+  return (
+    <ul className="-mx-1.5">
+      {items.map((item) => (
+        <li key={item.id}>
+          <button type="button" onClick={() => openItem(item)} className="flex h-7 w-full items-center gap-2 rounded-sm px-1.5 text-left hover:bg-hover">
+            <Paperclip size={13} className="shrink-0 text-soft" />
+            <span className="min-w-0 flex-1 truncate">{item.name}</span>
+            <span className="text-sm text-soft">{bytes(item.size)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="border-t border-line px-4 py-3">
     <h3 className="mb-1.5 text-sm font-semibold text-soft">{title}</h3>
@@ -90,7 +107,7 @@ const cloudWords = {
 function Tags({ item }: { item: ItemDetail }) {
   const known = useStore((s) => s.overview?.tags) ?? [];
   const [text, setText] = useState("");
-  const save = (tags: string[]) => attempt(api.update(item.id, { tags }).then(refresh));
+  const save = (tags: string[]) => attempt(api.change(item.id, { tags }).then(refresh));
   const add = () => {
     if (text.trim()) void save([...item.tags, ...text.split(",")]);
     setText("");
@@ -139,7 +156,7 @@ function NameBox({ item }: { item: ItemDetail }) {
   useEffect(() => setName(item.name), [item.name]);
   const save = () => {
     if (!name.trim() || name === item.name) return setName(item.name);
-    void attempt(api.update(item.id, { name }).then(refresh));
+    void attempt(api.change(item.id, { name }).then(refresh));
   };
   return (
     <textarea
@@ -167,7 +184,7 @@ function NoteBox({ item }: { item: ItemDetail }) {
       placeholder="Anything worth remembering"
       aria-label="Notes"
       onChange={(e) => setNote(e.target.value)}
-      onBlur={() => note !== item.note && void attempt(api.update(item.id, { note }).then(refresh))}
+      onBlur={() => note !== item.note && void attempt(api.change(item.id, { note }).then(refresh))}
       className="field-sizing-content -mx-1.5 block max-h-52 w-[calc(100%+12px)] resize-none rounded-sm bg-transparent px-1.5 py-1 outline-none hover:bg-hover focus:bg-raised focus:shadow-[0_0_0_1px_var(--accent)]"
     />
   );
@@ -200,12 +217,18 @@ function Details({ item }: { item: ItemDetail }) {
           </IconButton>
         </div>
       </div>
+      <ConflictNotice item={item} className="mx-3 mb-3" />
       {item.secret && (
         <div className="divide-y divide-line border-t border-line px-4">
           {item.secret.fields.map((field, n) => (
             <SecretRow key={`${item.id}${n}`} id={item.id} index={n} field={field} />
           ))}
         </div>
+      )}
+      {item.attachments.length > 0 && (
+        <Section title="Attached">
+          <Attachments items={item.attachments} />
+        </Section>
       )}
       <Section title="Tags">
         <Tags key={item.id} item={item} />
@@ -217,7 +240,15 @@ function Details({ item }: { item: ItemDetail }) {
         <dl>
           <Fact label="Added">{moment(item.created_at)}</Fact>
           <Fact label="Edited">{moment(item.modified_at)}</Fact>
+          {item.expires && (
+            <Fact label="Expiry">
+              <span className={cx(expiry(item.expires).soon && "text-danger")}>{expiry(item.expires).text}</span>
+            </Fact>
+          )}
           {syncing && <Fact label="Drive">{cloudWords[item.cloud]}</Fact>}
+          {syncing && item.kind === "file" && item.cloud !== "cloud-only" && (
+            <Fact label="Offline">{item.pinned ? "Always kept here" : "Available"}</Fact>
+          )}
         </dl>
       </Section>
       {item.kind !== "file" && item.versions.length > 1 && (
@@ -261,6 +292,13 @@ const Several = ({ items }: { items: Item[] }) => (
     </div>
     <p className="mt-3 text-lg font-semibold">{count(items.length, "item")}</p>
     <p className="text-soft">{bytes(items.reduce((sum, i) => sum + i.size, 0))} in all</p>
+    {!items[0]!.trashed_at && (
+      <div className="mt-3 flex justify-center gap-1">
+        <IconButton label="Favorite all" onClick={() => void favorite(items)}><Heart size={15} /></IconButton>
+        <IconButton label="Save copies" onClick={() => void exportItems(items.map((i) => i.id))}><Download size={15} /></IconButton>
+        <IconButton label="Move to Trash" onClick={() => void trash(items.map((i) => i.id))}><Trash2 size={15} /></IconButton>
+      </div>
+    )}
   </div>
 );
 

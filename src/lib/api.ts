@@ -18,6 +18,11 @@ export interface Item {
   trashed_at: number | null;
   thumb: string | null;
   cloud: CloudState;
+  /** Edited in two places at once, and nobody has chosen yet. */
+  conflict: boolean;
+  expires: string | null;
+  /** Kept on this device even when other files stay in Drive. */
+  pinned: boolean;
 }
 export interface SecretField {
   label: string;
@@ -27,6 +32,30 @@ export interface SecretField {
 export interface Secret {
   template: string;
   fields: SecretField[];
+  /** YYYY-MM-DD */
+  expires?: string | null;
+  attachments?: string[];
+}
+export interface Conflict {
+  version: string;
+  at: number;
+  body: string | null;
+  differs: string[];
+}
+export interface Storage {
+  files: number;
+  bytes: number;
+  elsewhere: number;
+}
+export interface Checkup {
+  checked: number;
+  damaged: string[];
+  elsewhere: number;
+}
+export interface Activity {
+  at: number;
+  problem: boolean;
+  text: string;
 }
 export interface ItemDetail extends Item {
   note: string;
@@ -34,11 +63,14 @@ export interface ItemDetail extends Item {
   secret: Secret | null;
   collections: string[];
   versions: { id: string; at: number; size: number; current: boolean }[];
+  version: string | null;
+  conflicts: Conflict[];
+  attachments: Item[];
 }
 export interface Overview {
   name: string;
   counts: Record<string, number>;
-  collections: { id: string; name: string; count: number }[];
+  collections: { id: string; name: string; count: number; pinned: boolean }[];
   tags: string[];
 }
 export interface Query {
@@ -48,12 +80,22 @@ export interface Query {
   search?: string;
   sort?: string;
   descending?: boolean;
+  kind?: string | null;
+  days?: number | null;
 }
 export interface Preferences {
   theme: "system" | "light" | "dark";
   auto_lock_minutes: number;
   clear_clipboard_seconds: number;
   keep_everything: boolean;
+  lock_on_sleep: boolean;
+  lock_with_screen: boolean;
+  lock_on_blur: boolean;
+  accent: string;
+  start_place: string;
+  sync_paused: boolean;
+  sync_minutes: number;
+  seen_tour: boolean;
 }
 export interface KnownVault {
   id: string;
@@ -66,6 +108,8 @@ export interface Launch {
   open: string | null;
   platform: string;
   version: string;
+  repository: string | null;
+  updates: boolean;
   preferences: Preferences;
 }
 export interface Progress {
@@ -74,11 +118,12 @@ export interface Progress {
   total: number;
 }
 export interface SyncStatus {
-  state: "off" | "idle" | "syncing" | "offline" | "not-connected" | "error";
+  state: "off" | "idle" | "syncing" | "paused" | "offline" | "full" | "not-connected" | "error";
   message: string | null;
   progress: Progress | null;
   last_synced: number | null;
   damaged: number;
+  waiting: number;
 }
 export interface FoundVault {
   id: string;
@@ -93,6 +138,7 @@ export interface Google {
 export interface ImportReport {
   added: string[];
   failed: [string, string][];
+  cancelled: boolean;
 }
 export type Credential = { password: string } | { recovery: string };
 
@@ -109,6 +155,8 @@ export interface Events {
   drag: boolean;
   dropped: number;
   importing: [number, number];
+  checking: [number, number];
+  menu: string;
   opening: Progress;
   "backing-up": Progress;
 }
@@ -151,7 +199,7 @@ export const failure = (error: unknown): Failure =>
     ? { code: "code" in error ? String(error.code) : "other", message: String(error.message) }
     : { code: "other", message: String(error) };
 
-const c = backend.call.bind(backend);
+const c: Backend["call"] = (command, args) => backend.call(command, args);
 type Ids = string[];
 
 export const api = {
@@ -181,7 +229,7 @@ export const api = {
   copyField: (id: string, field: number) => c<void>("copy_field", { id, field }),
   copyText: (text: string) => c<void>("copy_text", { text }),
 
-  update: (id: string, patch: Partial<Pick<ItemDetail, "name" | "favorite" | "tags" | "note">>) =>
+  change: (id: string, patch: Partial<Pick<ItemDetail, "name" | "favorite" | "tags" | "note">>) =>
     c<void>("update_item", { id, patch }),
   setFavorite: (ids: Ids, favorite: boolean) => c<void>("set_favorite", { ids, favorite }),
   trash: (ids: Ids) => c<void>("trash_items", { ids }),
@@ -190,11 +238,18 @@ export const api = {
   emptyTrash: () => c<void>("empty_trash"),
   createNote: (name: string, body: string, collection: string | null) =>
     c<string>("create_note", { name, body, collection }),
-  saveNote: (id: string, name: string, body: string) => c<void>("save_note", { id, name, body }),
+  /** `base` is the version being edited. Resolves to the version now current. */
+  saveNote: (id: string, name: string, body: string, base: string) =>
+    c<string>("save_note", { id, name, body, base }),
   createSecret: (name: string, secret: Secret, collection: string | null) =>
     c<string>("create_secret", { name, secret, collection }),
-  saveSecret: (id: string, name: string, secret: Secret) =>
-    c<void>("save_secret", { id, name, secret }),
+  saveSecret: (id: string, name: string, secret: Secret, base: string) =>
+    c<string>("save_secret", { id, name, secret, base }),
+  settle: (id: string, version: string, how: "mine" | "theirs" | "both") =>
+    c<void>("settle", { id, version, how }),
+  duplicate: (ids: Ids) => c<string[]>("duplicate_items", { ids }),
+  generatePassword: (length: number, symbols: boolean) =>
+    c<string>("generate_password", { length, symbols }),
   restoreVersion: (id: string, version: string) => c<void>("restore_version", { id, version }),
   createCollection: (name: string) => c<string>("create_collection", { name }),
   renameCollection: (id: string, name: string) => c<void>("rename_collection", { id, name }),
@@ -204,9 +259,20 @@ export const api = {
   setThumbnail: (id: string, image: number[]) => c<void>("set_thumbnail", { id, image }),
 
   importFiles: (collection: string | null) => c<ImportReport>("import_files", { collection }),
+  importFolder: (collection: string | null) => c<ImportReport>("import_folder", { collection }),
+  cancelImport: () => c<void>("cancel_import"),
   importDropped: (collection: string | null) => c<ImportReport>("import_dropped", { collection }),
   exportItems: (ids: Ids) => c<number>("export_items", { ids }),
   backUp: () => c<number>("back_up"),
+  storage: () => c<Storage>("storage"),
+  check: () => c<Checkup>("check_vault"),
+  setPinned: (ids: Ids, collection: string | null, pinned: boolean) =>
+    c<void>("set_pinned", { ids, collection, pinned }),
+  freeUp: (ids: Ids | null) => c<number>("free_up", { ids }),
+  showVaultFolder: () => c<void>("show_vault_folder"),
+  fullScreen: (on: boolean) => c<void>("full_screen", { on }),
+  openLink: (address: string) => c<void>("open_link", { address }),
+  update: () => c<boolean>("update_app"),
 
   google: () => c<Google>("google"),
   connectGoogle: () => c<void>("connect_google"),
@@ -215,6 +281,7 @@ export const api = {
   googleClientId: () => c<string>("google_client_id"),
   setGoogleClient: (id: string, secret: string) => c<void>("set_google_client", { id, secret }),
   syncStatus: () => c<SyncStatus>("sync_status"),
+  syncActivity: () => c<Activity[]>("sync_activity"),
   syncNow: () => c<void>("sync_now"),
   setSync: (enabled: boolean) => c<void>("set_sync", { enabled }),
 
