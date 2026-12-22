@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { backend } from "./lib/api";
 import { useStore } from "./lib/store";
+import { Nib } from "./brand/Nib";
 import { RecoveryKeyStep } from "./screens/Setup";
 import { Markdown } from "./ui/Markdown";
 
@@ -92,6 +93,22 @@ test("a mistyped search still finds it, marks it, and Enter opens it", async () 
   expect([...found[0]!.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["Packing", "list"]);
   fireEvent.keyDown(box, { key: "Enter" });
   expect(((await screen.findByLabelText("Title")) as HTMLInputElement).value).toBe("Packing list");
+});
+
+test("Nib looks up when clicked, then goes back to sleep", async () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<Nib size={100} />);
+    const asleep = container.innerHTML;
+    fireEvent.click(screen.getByRole("button", { name: "Wake Nib" }));
+    expect(container.innerHTML).not.toBe(asleep);
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(container.innerHTML).not.toBe(asleep);
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(container.innerHTML).toBe(asleep);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a recovery key can be downloaded", async () => {

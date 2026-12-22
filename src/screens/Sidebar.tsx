@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
-import { Mascot } from "../brand/Mascot";
+import { Nib } from "../brand/Nib";
 import { Wordmark } from "../brand/Wordmark";
 import { api, type SyncStatus } from "../lib/api";
 import { ago, count, shortcut } from "../lib/format";
@@ -329,7 +329,7 @@ export function Sidebar() {
       </div>
 
       <footer className="relative border-t border-line-strong/60 px-2.5 py-2">
-        <Mascot size={62} awake={sync.state === "syncing" || !!status.bad} className="pointer-events-none absolute right-4 bottom-full -mb-[5px]" />
+        <Nib size={62} awake={sync.state === "syncing" || !!status.bad} className="absolute right-4 bottom-full -mb-[5px]" />
         <button
           type="button"
           title={sync.message ?? (sync.last_synced ? `Last synced ${ago(sync.last_synced)}` : undefined)}

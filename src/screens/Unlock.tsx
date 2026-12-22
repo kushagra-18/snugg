@@ -1,7 +1,7 @@
 import { ChevronDown, Fingerprint } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { Mascot } from "../brand/Mascot";
+import { Nib } from "../brand/Nib";
 import { api, failure } from "../lib/api";
 import { enter, useStore } from "../lib/store";
 import { Button, Menu } from "../ui/controls";
@@ -60,7 +60,7 @@ export function Unlock() {
       width={264}
       top={
         <div key={startled} className={startled ? "mascot-startled" : undefined}>
-          <Mascot size={170} awake={awake} />
+          <Nib size={170} awake={awake} />
         </div>
       }
     >

@@ -1,7 +1,7 @@
 import { ArchiveRestore, ArrowDownUp, Download, Ellipsis, FolderInput, Heart, Import, KeyRound, LayoutGrid, List, ListFilter, PanelRight, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Mascot } from "../brand/Mascot";
+import { Nib } from "../brand/Nib";
 import { api } from "../lib/api";
 import { count, shortcut } from "../lib/format";
 import {
@@ -401,7 +401,7 @@ export function Library() {
       {celebrate && !open && (
         <Sheet title="All synced" width={320} bare onClose={() => useStore.setState({ celebrate: false })}>
           <div className="px-6 pt-7 pb-5 text-center">
-            <Mascot size={140} awake className="mx-auto" />
+            <Nib size={140} awake className="mx-auto block" />
             <h2 className="mt-4 text-xl font-semibold">Safe in two places now</h2>
             <p className="mt-1 text-soft">
               Your vault is in your Drive, sealed. Sign in on another computer and it'll be there.

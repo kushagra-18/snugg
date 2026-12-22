@@ -9,6 +9,7 @@
 - The sidebar can be hidden, and slides over the page in narrow windows. The window
   can now be half as wide.
 - The recovery key can be downloaded as a text file, not only copied.
+- Nib wakes up for a moment when clicked.
 - A bar with actions when several things are selected.
 - Text sizes that suit Windows and Linux, a window frame that follows the theme, and
   support for Windows contrast themes.

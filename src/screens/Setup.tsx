@@ -1,7 +1,7 @@
 import { ArrowLeft, Check, Cloud, Copy, Download, HardDrive, KeyRound } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { Mascot } from "../brand/Mascot";
+import { Nib } from "../brand/Nib";
 import { Scene } from "../brand/Scene";
 import { Wordmark } from "../brand/Wordmark";
 import { api, backend, type Credential, failure, type FoundVault, type Progress } from "../lib/api";
@@ -654,7 +654,7 @@ export function Welcome({ onCancel }: { onCancel?: () => void }) {
   if (path === "create") return <Create onBack={() => setPath("start")} />;
   if (path === "open") return <OpenExisting onBack={() => setPath("start")} />;
   return (
-    <Page width={300} onBack={onCancel} top={<Mascot size={190} />}>
+    <Page width={300} onBack={onCancel} top={<Nib size={190} />}>
       <div className="text-center">
         <Wordmark height={20} className="mx-auto mt-1 text-accent" />
         <h1 className="mt-5 text-xl font-semibold tracking-[-0.01em]">Your private things, kept safe</h1>

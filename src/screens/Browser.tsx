@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Heart } from "lucide-react";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Mascot } from "../brand/Mascot";
+import { Nib } from "../brand/Nib";
 import { api, type Item } from "../lib/api";
 import { bytes, day, kindOf, monthOf } from "../lib/format";
 import {
@@ -352,7 +353,7 @@ function Blank({ title, text, children }: { title: string; text: string; childre
   return (
     <div className="grid flex-1 place-items-center px-8 pb-16">
       <div className="appear max-w-[300px] text-center">
-        <Mascot size={150} className="mx-auto mb-4" />
+        <Nib size={150} className="mx-auto mb-4 block" />
         <h2 className="text-xl font-semibold text-balance">{title}</h2>
         <p className="mt-1.5 text-balance text-soft">{text}</p>
         {children && <div className="mt-4 flex justify-center gap-2">{children}</div>}
