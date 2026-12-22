@@ -1,40 +1,40 @@
 {
-  "version": "0.3.0",
+  "version": "0.3.2",
   "files": [
     {
       "kind": "mac-arm",
-      "name": "Snugg_0.3.0_aarch64.dmg",
-      "size": 8728477
+      "name": "Snugg_0.3.2_aarch64.dmg",
+      "size": 8745734
     },
     {
       "kind": "mac-intel",
-      "name": "Snugg_0.3.0_x64.dmg",
-      "size": 9253653
+      "name": "Snugg_0.3.2_x64.dmg",
+      "size": 9254517
     },
     {
       "kind": "windows",
-      "name": "Snugg_0.3.0_x64-setup.exe",
-      "size": 6350666
+      "name": "Snugg_0.3.2_x64-setup.exe",
+      "size": 6357235
     },
     {
       "kind": "windows-msi",
-      "name": "Snugg_0.3.0_x64_en-US.msi",
-      "size": 8773632
+      "name": "Snugg_0.3.2_x64_en-US.msi",
+      "size": 8790016
     },
     {
       "kind": "linux",
-      "name": "Snugg_0.3.0_amd64.AppImage",
-      "size": 88185336
+      "name": "Snugg_0.3.2_amd64.AppImage",
+      "size": 88164856
     },
     {
       "kind": "linux-deb",
-      "name": "Snugg_0.3.0_amd64.deb",
-      "size": 10735398
+      "name": "Snugg_0.3.2_amd64.deb",
+      "size": 10722844
     },
     {
       "kind": "linux-rpm",
-      "name": "Snugg-0.3.0-1.x86_64.rpm",
-      "size": 10738838
+      "name": "Snugg-0.3.2-1.x86_64.rpm",
+      "size": 10728296
     }
   ]
 }
