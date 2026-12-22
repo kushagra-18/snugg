@@ -82,7 +82,7 @@ pub fn google_client(library: &Library) -> Client {
     }
     Client {
         id: option_env!("SNUGG_GOOGLE_CLIENT_ID").unwrap_or_default().into(),
-        secret: option_env!("SNUGG_GOOGLE_CLIENT_SECRET").map(Into::into),
+        secret: option_env!("SNUGG_GOOGLE_CLIENT_SECRET").filter(|s| !s.is_empty()).map(Into::into),
     }
 }
 
