@@ -9,8 +9,8 @@ import { Mascot } from "../brand/Mascot";
 export const chapters = [
   { at: 0, title: "A little safe for your private things", text: "Files, photos, notes and passwords, all in one place." },
   { at: 5, title: "Everything is locked on this computer", text: "Only your password opens it, and it works without internet." },
-  { at: 10.6, title: "Connect Google Drive if you want a copy", text: "Open Settings, choose Cloud, then Connect Google Drive." },
-  { at: 18.4, title: "Google only ever holds sealed boxes", text: "Sign in on another computer and open them with your password." },
+  { at: 10.6, title: "Connect Google Drive to use it everywhere", text: "It's at the top of the sidebar. Press Connect and sign in." },
+  { at: 18.4, title: "Open it on your other computers", text: "Google only carries sealed boxes. Your password opens them." },
   { at: 24, title: "Keep your recovery key somewhere safe", text: "Lose both the key and your password, and nobody can open your vault." },
 ];
 export const LENGTH = 29.5;
@@ -90,7 +90,7 @@ export const things: ReactNode[] = [
 ];
 
 /** What anyone without the password sees. */
-const Sealed = () => (
+export const Sealed = () => (
   <g>
     <rect x="-38" y="-38" width="76" height="76" rx="11" fill="var(--accent)" />
     <rect x="-32" y="-32" width="64" height="64" rx="7" {...line} stroke="var(--on-accent)" strokeWidth="2" strokeDasharray="6 6" opacity=".45" />
@@ -136,59 +136,51 @@ const Press = ({ x, y, width, on, children }: { x: number; y: number; width: num
 
 // ------------------------------------------------------------------ scenes
 
-const CLICKS = { gear: 12.3, cloud: 13.4, connect: 14.6, allow: 16.2 };
+const CLICKS = { card: 12.5, connect: 14.3, allow: 16.1 };
 const press = (t: number, at: number) => between(t, at - 0.12, at + 0.28, 0.14);
 
 /** The real path through the app, in small. Drawn inside the laptop. */
 function Connecting({ t }: { t: number }) {
-  const settings = during(t, CLICKS.gear + 0.1, CLICKS.gear + 0.5, settle) * (1 - during(t, 18.2, 18.6));
-  const cloud = during(t, CLICKS.cloud, CLICKS.cloud + 0.2);
+  const sheet = during(t, CLICKS.card + 0.1, CLICKS.card + 0.5, settle) * (1 - during(t, 17.9, 18.3));
   const browser = during(t, CLICKS.connect + 0.25, CLICKS.connect + 0.75, settle) * (1 - during(t, CLICKS.allow + 0.3, CLICKS.allow + 0.65));
   const done = during(t, CLICKS.allow + 0.6, CLICKS.allow + 1, settle);
-  const tabs = ["General", "Security", "Storage", "Cloud", "About"];
   return (
     <g>
       <path d="M-157-94a5 5 0 0 1 5-5h67v194h-67a5 5 0 0 1-5-5Z" fill="var(--side)" />
       <Label x={-147} y={-78} size={9} weight={600}>Home</Label>
-      {[["All Items", "accent"], ["Photos", "sky"], ["Notes", "sand"], ["Secrets", "moss"]].map(([name, tone], n) => (
-        <g key={name}>
-          {n === 0 && <rect x="-151" y="-69" width="60" height="14" rx="4" fill="var(--raised)" stroke="var(--line)" strokeWidth=".7" />}
-          <rect x="-146.500" y={-64.500 + n * 15} width="5" height="5" rx="1.600" fill={`var(--${tone})`} />
-          <Label x={-137.500} y={-59.300 + n * 15} size={7.200}>{name!}</Label>
-        </g>
-      ))}
-      <path d="M-157 74h72" stroke="var(--line-strong)" strokeWidth=".7" />
-      <g transform={`translate(-143 84.500) scale(${1 - 0.12 * press(t, CLICKS.gear)})`} {...line} stroke="var(--ink-soft)" strokeWidth="1.500">
-        <circle r="4.200" />
-        <circle r="1.300" />
-        <path d="M0-6v1.800M0 4.200V6M-6 0h1.800M4.200 0H6M-4.200-4.200l1.200 1.200M3 3l1.200 1.200M4.200-4.200 3-3M-3 3l-1.200 1.200" />
+      <g transform={`translate(-121 -52) scale(${1 - 0.05 * press(t, CLICKS.card)})`}>
+        <rect x="-31" y="-18" width="62" height={mix(38, 24, clamp(done))} rx="5" fill="var(--raised)" stroke="var(--sky)" strokeWidth=".9" />
+        <path d="M-23-5.500a3.700 3.700 0 0 1-.4-7.400 5.300 5.300 0 0 1 10-1.300 4.300 4.300 0 0 1 4.200 8.700Z" transform="translate(-7.500 -1.200) scale(.72)" fill="var(--sky)" />
+        <Label x={-11.500} y={-7.500} size={6.200} weight={600}>Google Drive</Label>
+        <At o={1 - clamp(done)}>
+          <rect x="-26" y="4" width="52" height="11" rx="3" fill="var(--accent)" />
+          <Label x={0} y={11.700} size={6.200} weight={600} anchor="middle" fill="var(--on-accent)">Connect</Label>
+        </At>
+        <At o={clamp(done)}><Label x={-11.500} y={0.800} size={5.400} fill="var(--ink-soft)">Synced</Label></At>
+      </g>
+      <g transform={`translate(0 ${mix(0, -14, clamp(done))})`}>
+        {[["All Items", "accent"], ["Photos", "sky"], ["Notes", "sand"], ["Secrets", "moss"]].map(([name, tone], n) => (
+          <g key={name}>
+            {n === 0 && <rect x="-151" y="-24" width="60" height="14" rx="4" fill="var(--raised)" stroke="var(--line)" strokeWidth=".7" />}
+            <rect x="-146.500" y={-19.500 + n * 15} width="5" height="5" rx="1.600" fill={`var(--${tone})`} />
+            <Label x={-137.500} y={-14.300 + n * 15} size={7.200}>{name!}</Label>
+          </g>
+        ))}
       </g>
       {things.map((thing, n) => (
         <At key={n} x={-42 + (n % 2) * 76 + 30} y={-46 + Math.floor(n / 2) * 72} s={0.52}>{thing}</At>
       ))}
 
-      <rect x="-157" y="-99" width="314" height="194" rx="5" fill="#33281f" opacity={0.35 * clamp(settings)} />
-      <At x={0} y={-2 + (1 - settings) * 7} o={clamp(settings)}>
-        <rect x="-122" y="-76" width="244" height="152" rx="7" fill="var(--bg)" stroke="var(--line-strong)" />
-        <path d="M-122-69a7 7 0 0 1 7-7h51V76h-51a7 7 0 0 1-7-7Z" fill="var(--side)" />
-        {tabs.map((name, n) => (
-          <g key={name}>
-            {n === 0 && <rect x="-117" y="-68" width="48" height="14" rx="3.500" fill="var(--ink)" opacity={0.1 * (1 - cloud)} />}
-            {n === 3 && <rect x="-117" y="-20" width="48" height="14" rx="3.500" fill="var(--ink)" opacity={0.1 * cloud} />}
-            <Label x={-112} y={-58 + n * 16} size={7.500}>{name}</Label>
-          </g>
-        ))}
-        <At o={1 - cloud}>
-          {[0, 1, 2].map((n) => (
-            <path key={n} d={`M-48 ${-48 + n * 24}h${[52, 40, 60][n]}M74 ${-48 + n * 24}h30`} {...line} stroke="var(--line-strong)" strokeWidth="4" />
-          ))}
+      <rect x="-157" y="-99" width="314" height="194" rx="5" fill="#33281f" opacity={0.35 * clamp(sheet)} />
+      <At x={0} y={-2 + (1 - sheet) * 7} o={clamp(sheet)}>
+        <rect x="-92" y="-66" width="184" height="132" rx="7" fill="var(--bg)" stroke="var(--line-strong)" />
+        <At o={1 - clamp(done)}>
+          <path d="M-14-26a9 9 0 0 1-1-18 13 13 0 0 1 24.500-3.500 10.500 10.500 0 0 1 11 21.500Z" fill="var(--sky)" />
+          <Label x={0} y={-6} size={10} weight={600} anchor="middle">One vault, all your computers</Label>
+          <Label x={0} y={8} size={7} anchor="middle" fill="var(--ink-soft)">Snugg can only see files it creates.</Label>
+          <Press x={0} y={34} width={116} on={press(t, CLICKS.connect)}>Connect Google Drive</Press>
         </At>
-        <At o={cloud * (1 - clamp(done))}>
-          <Label x={29} y={-22} size={9} weight={600} anchor="middle">Keep this vault in your Google Drive</Label>
-          <Label x={29} y={-8} size={7} anchor="middle" fill="var(--ink-soft)">Snugg can only see files it creates.</Label>
-          <Press x={29} y={15} width={100} on={press(t, CLICKS.connect)}>Connect Google Drive</Press>
-        </At>
-        <At x={29} y={-6} s={mix(0.7, 1, done)} o={clamp(done)}>
+        <At x={0} y={2} s={mix(0.7, 1, done)} o={clamp(done)}>
           <circle cy="-8" r="15" fill="var(--sage)" />
           <path d="m-6.500-8 4.500 4.800 8.500-9.300" {...line} stroke="var(--bg)" strokeWidth="3" />
           <Label x={0} y={23} size={9} weight={600} anchor="middle">Everything is synced</Label>
@@ -212,9 +204,8 @@ function Connecting({ t }: { t: number }) {
 function Pointer({ t }: { t: number }) {
   const where = along(t, [
     [0, 70, 70, 1],
-    [CLICKS.gear - 0.85, -142, 86, 1],
-    [CLICKS.cloud - 0.75, -88, -13, 1],
-    [CLICKS.connect - 0.85, 58, 16, 1],
+    [CLICKS.card - 0.85, -112, -40, 1],
+    [CLICKS.connect - 0.85, 34, 36, 1],
     [CLICKS.allow - 0.85, 32, 28, 1],
     [CLICKS.allow + 0.7, 118, 66, 1],
   ], 0.7);

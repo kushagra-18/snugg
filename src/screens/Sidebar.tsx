@@ -161,6 +161,53 @@ export function describeSync(sync: SyncStatus): { text: string; icon: ReactNode;
   }
 }
 
+/** Syncing is what Snugg is for, so it comes before everything else. */
+function DriveCard() {
+  const sync = useStore((s) => s.sync);
+  const status = describeSync(sync);
+  const off = sync.state === "off";
+  const p = sync.state === "syncing" ? sync.progress : null;
+  return (
+    <div className="relative mb-2.5">
+      <button
+        type="button"
+        title={sync.message ?? (sync.last_synced ? `Last synced ${ago(sync.last_synced)}` : undefined)}
+        onClick={() => show({ type: "drive" })}
+        className={cx(
+          "block w-full overflow-hidden rounded-lg border p-2 text-left transition-colors duration-100",
+          off ? "border-sky/35 bg-sky/12 hover:bg-sky/18" : "border-line bg-raised hover:border-line-strong",
+        )}
+      >
+        <span className={cx("flex items-center gap-2.5", !off && "pr-7")}>
+          <span className={cx("grid size-8 shrink-0 place-items-center rounded-md", status.bad ? "bg-danger/12 text-danger" : "bg-sky/15 text-sky")}>
+            {off ? <Cloud size={17} /> : status.icon}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Google Drive</span>
+            {!off && <span className={cx("block truncate text-sm", status.bad ? "text-danger" : "text-soft")}>{status.text}</span>}
+          </span>
+        </span>
+        {off && (
+          <>
+            <span className="mt-2 block px-0.5 text-sm text-soft">Open this vault on your other computers too.</span>
+            <span className="mt-2 grid h-7 place-items-center rounded-md bg-accent font-medium text-on-accent">Connect</span>
+          </>
+        )}
+        {!!p?.total && (
+          <span className="absolute inset-x-2 bottom-1 h-[3px] overflow-hidden rounded-full bg-line">
+            <span className="block h-full rounded-full bg-sky transition-[width] duration-300" style={{ width: `${(p.done / p.total) * 100}%` }} />
+          </span>
+        )}
+      </button>
+      {!off && sync.state !== "syncing" && sync.state !== "not-connected" && sync.state !== "paused" && (
+        <IconButton label="Sync now" className="absolute! top-1/2 right-1.5 -mt-3.5" onClick={() => void attempt(api.syncNow())}>
+          <RefreshCw size={14} />
+        </IconButton>
+      )}
+    </div>
+  );
+}
+
 export function Sidebar() {
   const { overview, place, sync, vaults, vaultId, platform } = useStore();
   const [editing, setEditing] = useState<string | null>(null);
@@ -215,6 +262,7 @@ export function Sidebar() {
       {platform === "macos" && <div className="px-2.5 pb-2">{switcher}</div>}
 
       <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5 pt-px pb-12">
+        <DriveCard />
         {Object.entries(places).map(([view, label]) => {
           const Icon = icons[view]!;
           const active = place.view === view && !place.collection && !place.tag;
@@ -330,19 +378,7 @@ export function Sidebar() {
 
       <footer className="relative border-t border-line-strong/60 px-2.5 py-2">
         <Nib size={62} awake={sync.state === "syncing" || !!status.bad} className="absolute right-4 bottom-full -mb-[5px]" />
-        <button
-          type="button"
-          title={sync.message ?? (sync.last_synced ? `Last synced ${ago(sync.last_synced)}` : undefined)}
-          onClick={() => show({ type: "settings", tab: "cloud" })}
-          className={cx(
-            "flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-hover",
-            status.bad ? "text-danger" : "text-soft",
-          )}
-        >
-          {status.icon}
-          <span className="truncate text-sm">{status.text}</span>
-        </button>
-        <div className="mt-0.5 flex items-center">
+        <div className="flex items-center">
           <button
             type="button"
             title={`Lock vault (${shortcut("L")})`}

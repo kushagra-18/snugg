@@ -285,7 +285,7 @@ export function ConnectGoogle({ onConnected }: { onConnected: () => void }) {
   );
 }
 
-export function GoogleClientForm({ onSaved }: { onSaved: () => void }) {
+export function GoogleClientForm({ onSaved, optional = false }: { onSaved: () => void; optional?: boolean }) {
   const [id, setId] = useState("");
   const [secret, setSecret] = useState("");
   const [problem, setProblem] = useState("");
@@ -299,8 +299,8 @@ export function GoogleClientForm({ onSaved }: { onSaved: () => void }) {
       }}
     >
       <p className="text-soft">
-        This build doesn't include a Google client, so it needs yours. The guide in
-        docs/GOOGLE_DRIVE_SETUP.md takes about ten minutes.
+        {optional ? "Snugg already has one, so most people can skip this." : "This build doesn't include a Google client, so it needs yours."}{" "}
+        The guide in docs/GOOGLE_DRIVE_SETUP.md takes about ten minutes.
       </p>
       <Labelled label="Client ID">
         <Input value={id} onChange={(e) => setId(e.target.value)} className="font-mono text-sm" />
@@ -354,7 +354,7 @@ function Option({
 function Create({ onBack }: { onBack: () => void }) {
   const [step, setStep] = useState<"name" | "connect" | "password" | "recovery" | "device">("name");
   const [name, setName] = useState("Home");
-  const [drive, setDrive] = useState(false);
+  const [drive, setDrive] = useState(true);
   const [recovery, setRecovery] = useState("");
   const vaultId = useRef("");
 
@@ -382,18 +382,18 @@ function Create({ onBack }: { onBack: () => void }) {
           <div role="radiogroup" aria-label="Where to keep it" className="space-y-2">
             <span className="mb-1 block text-sm font-medium text-soft">Where to keep it</span>
             <Option
-              icon={<HardDrive size={17} />}
-              title="On this computer"
-              text="Works entirely offline. You can add syncing later."
-              checked={!drive}
-              onChoose={() => setDrive(false)}
-            />
-            <Option
               icon={<Cloud size={17} />}
               title="Here and in my Google Drive"
               text="Open it on your other computers too."
               checked={drive}
               onChoose={() => setDrive(true)}
+            />
+            <Option
+              icon={<HardDrive size={17} />}
+              title="Only on this computer"
+              text="Works entirely offline. You can add syncing later."
+              checked={!drive}
+              onChoose={() => setDrive(false)}
             />
           </div>
           <Button type="submit" look="primary" large disabled={!name.trim()} className="w-full">

@@ -5,9 +5,11 @@
 Snugg is an encrypted vault for the files, photos, notes and secrets you'd
 rather keep to yourself. It runs on macOS, Windows and Linux.
 
-Everything is encrypted on your computer. If you want your vault on more than
-one, Snugg syncs it through your own Google Drive. There is no Snugg server, no
-account and no telemetry, because there is nothing for them to talk to.
+Everything is encrypted on your computer, then kept in step on your other
+computers through your own Google Drive. Google only ever holds sealed files.
+There is no Snugg server, no account and no telemetry in the app.
+
+**[Download it or try it at snugg.site](https://snugg.site)**
 
 ## Status
 
@@ -19,7 +21,9 @@ been tried yet. [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) has the details
 
 - Stores files of any type, Markdown notes and checklists, and secrets such as
   logins, API keys, bank cards and recovery codes.
-- Works fully offline. Google Drive is optional and can be added later.
+- Syncs between your Mac, Windows and Linux computers through Google Drive. It's
+  the first thing in the sidebar.
+- Works fully offline too. Google Drive is optional.
 - Previews images, video, audio, PDFs and text without writing decrypted copies
   to disk.
 - Organises with collections, tags, favorites and search that forgives typos.
@@ -43,7 +47,8 @@ pnpm tauri dev      # run it
 pnpm tauri build    # package it
 ```
 
-To sync with Google Drive you need a Google OAuth client. See
+Official downloads can sign in to Google Drive as they are. To sync from a build
+of your own, you need a Google OAuth client. See
 [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md).
 
 To work on the interface alone, run `pnpm dev` and open
@@ -75,4 +80,17 @@ Set `SNUGG_DATA_DIR` to keep a development build away from your real vaults.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE)
+Snugg is free, open-source software under the [GNU General Public License,
+version 3](LICENSE) or any later version. In short:
+
+- **Use it for anything**, at home or at work, for free.
+- **Read, change and share it.** You can also charge for copies.
+- **Pass on the same freedom.** If you give anyone Snugg, or something built from
+  its code, they must get the source too, under this same license. Nobody can
+  turn it into a closed product.
+- **There's no warranty.** It comes as it is.
+
+That's a summary, and the [license](LICENSE) is what counts. It covers the code,
+not the name: please don't present your own version as the official Snugg.
+
+Copyright © 2026 the Snugg contributors.

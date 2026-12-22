@@ -34,6 +34,7 @@ export type Open =
   | { type: "secret"; id: string }
   | { type: "secret-editor"; id: string | null }
   | { type: "settings"; tab: string }
+  | { type: "drive" }
   | null;
 
 interface State {

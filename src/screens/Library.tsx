@@ -33,6 +33,7 @@ import { Button, Confirm, cx, IconButton, Menu, Sheet } from "../ui/controls";
 import { SidebarButton } from "../ui/SidebarButton";
 import { useNarrow } from "../ui/useNarrow";
 import { Browser, rowStep } from "./Browser";
+import { Drive } from "./Drive";
 import { EmptyTrash } from "./EmptyTrash";
 import { Inspector } from "./Inspector";
 import { itemEntries, purgeQuestion } from "./menus";
@@ -398,6 +399,7 @@ export function Library() {
       {open?.type === "secret" && <SecretCard id={open.id} />}
       {open?.type === "secret-editor" && <SecretEditor key={open.id} id={open.id} />}
       {open?.type === "settings" && <Settings tab={open.tab} />}
+      {open?.type === "drive" && <Drive />}
       {celebrate && !open && (
         <Sheet title="All synced" width={320} bare onClose={() => useStore.setState({ celebrate: false })}>
           <div className="px-6 pt-7 pb-5 text-center">

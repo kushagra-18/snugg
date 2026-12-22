@@ -1,15 +1,14 @@
-import { ArrowUpRight, Cloud as CloudIcon, HardDrive, Info, Shield, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, HardDrive, Info, Shield, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Wordmark } from "../brand/Wordmark";
-import { type Activity, api, backend, type Checkup, failure, type Google, type Progress, type Storage } from "../lib/api";
-import { ago, bytes, count } from "../lib/format";
+import { api, backend, type Checkup, failure, type Progress, type Storage } from "../lib/api";
+import { bytes, count } from "../lib/format";
 import { attempt, forget, freeUp, places, refresh, run, savePreferences, setLayout, show, start, toast, useStore } from "../lib/store";
 import { Button, Choice, cx, Input, Labelled, PasswordInput, Sheet, Toggle } from "../ui/controls";
-import { ConnectGoogle, GoogleClientForm, NewPassword, Problem, RecoveryKeyStep } from "./Setup";
-import { describeSync } from "./Sidebar";
+import { NewPassword, Problem, RecoveryKeyStep } from "./Setup";
 
-const Line = ({ title, text, children }: { title: string; text?: ReactNode; children?: ReactNode }) => (
+export const Line = ({ title, text, children }: { title: string; text?: ReactNode; children?: ReactNode }) => (
   <div className="flex min-h-12 items-center gap-5 py-2.5">
     <div className="min-w-0 flex-1">
       <p>{title}</p>
@@ -356,109 +355,6 @@ function RemoveVault({ onClose }: { onClose: () => void }) {
   );
 }
 
-const intervals: [string, string][] = [
-  ["1", "Every minute"],
-  ["5", "Every 5 minutes"],
-  ["15", "Every 15 minutes"],
-  ["60", "Every hour"],
-];
-
-function SyncHistory() {
-  const sync = useStore((s) => s.sync);
-  const [lines, setLines] = useState<Activity[]>([]);
-  useEffect(() => void attempt(api.syncActivity()).then((l) => l && setLines(l)), [sync.state, sync.last_synced]);
-  return (
-    <div className="py-3">
-      <h3 className="mb-1 text-sm font-semibold text-soft">Activity</h3>
-      {lines.length ? (
-        <ul>
-          {lines.slice(0, 20).map((line, n) => (
-            <li key={n} className="flex gap-3 py-1 text-sm">
-              <span className={cx("min-w-0 flex-1", line.problem && "text-danger")}>{line.text}</span>
-              <span className="shrink-0 text-soft">{ago(line.at)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-soft">Nothing since you unlocked.</p>
-      )}
-    </div>
-  );
-}
-
-function Cloud() {
-  const { sync, preferences: p } = useStore();
-  const [google, setGoogle] = useState<Google | null>(null);
-  const [advanced, setAdvanced] = useState(false);
-  const load = () => void attempt(api.google()).then((g) => g && setGoogle(g));
-  useEffect(load, [sync.state]);
-  if (!google) return null;
-  if (!google.connected)
-    return (
-      <div className="py-3">
-        <p className="mb-1 font-medium">Keep this vault in your Google Drive</p>
-        <ConnectGoogle
-          onConnected={() => void attempt(api.setSync(true)).then(load)}
-        />
-      </div>
-    );
-  const account = google.account;
-  const on = sync.state !== "off";
-  return (
-    <>
-      <Line
-        title="Sync this vault"
-        text={sync.message ?? (on ? describeSync(sync).text : "Encrypted here, then stored in your Drive.")}
-      >
-        <Toggle
-          aria-label="Sync this vault"
-          checked={on}
-          onCheckedChange={(enabled) => void attempt(api.setSync(enabled))}
-        />
-      </Line>
-      {on && (
-        <>
-          <Line title="Check for changes" text="While Snugg is open and unlocked.">
-            <Choice
-              label="Check for changes"
-              value={String(p.sync_minutes)}
-              onChange={(v) => void savePreferences({ sync_minutes: Number(v) })}
-              options={intervals}
-            />
-          </Line>
-          <Line title={sync.last_synced ? `Last synced ${ago(sync.last_synced)}` : "Not synced yet"}>
-            <Button onClick={() => void savePreferences({ sync_paused: !p.sync_paused })}>{p.sync_paused ? "Resume" : "Pause"}</Button>
-            <Button className="-ml-3" disabled={p.sync_paused || sync.state === "syncing"} onClick={() => void api.syncNow()}>
-              {sync.state === "error" || sync.state === "offline" || sync.state === "full" ? "Try again" : "Sync now"}
-            </Button>
-          </Line>
-        </>
-      )}
-      <Line
-        title="Google account"
-        text={
-          account
-            ? `${account.email}, ${bytes(account.used)}${account.limit ? ` of ${bytes(account.limit)}` : ""} used`
-            : "Connected"
-        }
-      >
-        <Button onClick={() => void attempt(api.disconnectGoogle()).then(load)}>Disconnect</Button>
-      </Line>
-      {on && <SyncHistory />}
-      <div className="py-2.5">
-        <Button look="quiet" className="-ml-3" onClick={() => setAdvanced(!advanced)}>
-          Use my own Google client
-        </Button>
-        {advanced && (
-          <div className="pt-2">
-            <GoogleClientForm onSaved={() => (setAdvanced(false), load())} />
-          </div>
-        )}
-      </div>
-    </>
-  );
-}
-
 const Out = ({ to, children }: { to: string; children: ReactNode }) => (
   <button type="button" onClick={() => void attempt(api.openLink(to))} className="flex h-7 items-center gap-1.5 rounded-md px-2 text-soft hover:bg-hover hover:text-ink">
     {children} <ArrowUpRight size={12} className="text-faint" />
@@ -474,7 +370,7 @@ function About() {
         <Wordmark height={26} className="mx-auto" />
         <p className="mt-3 text-sm text-soft">Version {version}</p>
         <p className="mx-auto mt-1 max-w-72 text-sm text-soft">
-          Free software under the GPL. No account, no tracking, and no server of ours to trust. Nobody
+          Free and open source under the GPL. No account, no tracking, and no server of ours to trust. Nobody
           independent has audited it yet.
         </p>
         <div className="mt-4 flex justify-center gap-2">
@@ -516,7 +412,6 @@ const tabs = [
   ["general", "General", SlidersHorizontal, General, "text-accent"],
   ["security", "Security", Shield, Security, "text-moss"],
   ["storage", "Storage", HardDrive, StoragePanel, "text-sand"],
-  ["cloud", "Cloud", CloudIcon, Cloud, "text-sky"],
   ["about", "About", Info, About, "text-plum"],
 ] as const;
 

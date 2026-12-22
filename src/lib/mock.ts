@@ -128,7 +128,7 @@ const status = (): SyncStatus => ({
   progress: null,
   last_synced: syncing ? now - 2 * 60_000 : null,
   damaged: 0,
-  waiting: 1,
+  waiting: 0,
 });
 
 const find = (id: unknown) => rows.find((r) => r.id === id)!;

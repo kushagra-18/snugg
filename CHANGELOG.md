@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
+- Google Drive is the first thing in the sidebar. It shows what sync is doing, and
+  opens a window of its own instead of a tab in Settings.
+- New vaults suggest Google Drive first. Keeping one on this computer only is still
+  a choice.
+- Connecting Google Drive is a normal sign-in. You no longer need to make your own
+  Google client, though you still can.
 - Help, privacy and terms are linked from About, and privacy from the Drive sign-in.
 
 ## 0.3.0

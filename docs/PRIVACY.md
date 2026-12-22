@@ -12,7 +12,7 @@ account, no analytics and no crash reporting.
 | --- | --- | --- |
 | You connect Google Drive | Google's sign-in, in your browser | What Google asks you for |
 | A connected vault syncs | `googleapis.com` | Encrypted files with random names, and your access token |
-| You look at Cloud settings | `googleapis.com` | A request for your account's address and storage use |
+| You open the Google Drive window | `googleapis.com` | A request for your account's address and storage use |
 | You click a link in a note or in About | Your browser | Whatever that site receives |
 | You press **Check for updates**, in builds that have it | GitHub | An ordinary download request |
 

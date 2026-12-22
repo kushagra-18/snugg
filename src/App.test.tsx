@@ -225,9 +225,30 @@ test("sync says what's happening in words", async () => {
   expect(screen.getByText("Everything is synced")).toBeTruthy();
 });
 
+test("Google Drive comes first in the sidebar and opens its own window", async () => {
+  await open();
+  const sidebar = screen.getByRole("navigation", { name: "Vault" });
+  const card = within(sidebar).getByRole("button", { name: /^Google Drive/ });
+  const all = within(sidebar).getByRole("button", { name: /^All Items/ });
+  expect(card.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(card);
+  const sheet = await screen.findByRole("dialog", { name: "Google Drive" });
+  expect(within(sheet).getByText("Add another computer")).toBeTruthy();
+  for (const role of ["button", "switch", "combobox"])
+    for (const control of within(sheet).queryAllByRole(role))
+      expect(within(sheet).queryAllByRole(role, { name: /\S/ }), control.outerHTML).toContain(control);
+});
+
+test("a vault kept on one computer is offered Drive", async () => {
+  await open();
+  act(() => useStore.setState({ sync: { ...useStore.getState().sync, state: "off" } }));
+  expect(await button(/^Google Drive.*Connect$/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Sync now" })).toBeNull();
+});
+
 test("every control in every settings tab has a name", async () => {
   await open();
-  for (const tab of ["general", "security", "storage", "cloud", "about"]) {
+  for (const tab of ["general", "security", "storage", "about"]) {
     act(() => useStore.setState({ open: { type: "settings", tab } }));
     await act(() => new Promise((done) => setTimeout(done, 20)));
     for (const role of ["button", "switch", "combobox", "textbox", "radio", "tab"])
