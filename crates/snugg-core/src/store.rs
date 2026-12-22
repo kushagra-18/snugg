@@ -351,7 +351,7 @@ fn materialise(tx: &Transaction, entity: &str) -> Result<()> {
         created,
         get("modified_at")?.as_i64().unwrap_or(created),
         get("trashed_at")?.as_i64(),
-        search.join("\n").to_lowercase(),
+        search.join("\n"),
         conflict,
         current.and_then(|v| v.secret.as_ref()).and_then(|s| s.expires.as_ref()),
     ])?;

@@ -1,6 +1,6 @@
 //! An unlocked vault.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -16,6 +16,7 @@ use zeroize::Zeroizing;
 use crate::crypto::{self, Decryptor, Keys, Kind, RecoveryKey, VaultHeader, new_id};
 use crate::error::{Error, Result};
 use crate::media;
+use crate::search::{self, Found, Search, Subject};
 use crate::store::{self, Operation, Secret, Set, Version};
 
 const KEPT_VERSIONS: usize = 20;
@@ -69,6 +70,9 @@ pub struct Item {
     pub expires: Option<String>,
     /// Kept on this device even when other files stay in the cloud.
     pub pinned: bool,
+    /// Set in search results.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub found: Option<Found>,
     #[serde(skip)]
     pub object: Option<String>,
 }
@@ -975,6 +979,7 @@ impl Vault {
             conflict: row.get("conflict")?,
             expires: row.get("expires")?,
             pinned: row.get("pinned")?,
+            found: None,
             object,
         })
     }
@@ -1007,17 +1012,6 @@ impl Vault {
             sql += " AND EXISTS (SELECT 1 FROM json_each(items.tags) WHERE value = ?)";
             values.push(tag.clone().into());
         }
-        for word in query.search.to_lowercase().split_whitespace() {
-            sql += " AND (search LIKE ?1 ESCAPE '\\'
-                OR (kind = 'file' AND replace(mime, 'application/', '') LIKE ?1 ESCAPE '\\')
-                OR id IN (SELECT m.item FROM membership m JOIN registers r
-                    ON r.entity = 'collection:' || m.collection AND r.field = 'name'
-                    WHERE lower(json_extract(r.value, '$')) LIKE ?1 ESCAPE '\\'))"
-                .replace("?1", &format!("?{}", values.len() + 1))
-                .as_str();
-            let escaped = word.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-            values.push(format!("%{escaped}%").into());
-        }
         sql += match query.kind.as_deref() {
             Some("image") => " AND mime LIKE 'image/%'",
             Some("video") => " AND mime LIKE 'video/%'",
@@ -1044,8 +1038,48 @@ impl Vault {
             column.split(", ").map(|c| format!("{c} {direction}")).collect::<Vec<_>>().join(", ")
         );
         let mut statement = db.prepare_cached(&sql)?;
-        let rows = statement.query_map(params_from_iter(values), |r| self.read_row(r, syncing))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let values = params_from_iter(values);
+        let Some(search) = Search::new(&query.search) else {
+            let rows = statement.query_map(values, |r| self.read_row(r, syncing))?;
+            return Ok(rows.collect::<rusqlite::Result<_>>()?);
+        };
+        let collections = Self::collection_names(&db)?;
+        let mut rows = statement.query(values)?;
+        let mut items = Vec::new();
+        while let Some(row) = rows.next()? {
+            let id: String = row.get("id")?;
+            let (name, text): (String, String) = (row.get("name")?, row.get("search")?);
+            let tags: Vec<String> =
+                serde_json::from_str(&row.get::<_, String>("tags")?).unwrap_or_default();
+            let (kind, mime): (String, String) = (row.get("kind")?, row.get("mime")?);
+            let found = search.find(&Subject {
+                name: &name,
+                tags: &tags,
+                collections: collections.get(&id).map_or(&[], Vec::as_slice),
+                // The name comes first in the searchable text.
+                text: text.split_once('\n').map_or("", |t| t.1),
+                kind: if kind == "file" { mime.trim_start_matches("application/") } else { "" },
+            });
+            if let Some(found) = found {
+                items.push((found, self.read_row(row, syncing)?));
+            }
+        }
+        search::settle(&mut items, |i| &i.0);
+        Ok(items.into_iter().map(|(f, item)| Item { found: Some(f), ..item }).collect())
+    }
+
+    /// The names of the collections each item is in.
+    fn collection_names(db: &Connection) -> Result<HashMap<String, Vec<String>>> {
+        let mut statement = db.prepare_cached(
+            "SELECT m.item, json_extract(r.value, '$') FROM membership m JOIN registers r
+             ON r.entity = 'collection:' || m.collection AND r.field = 'name'",
+        )?;
+        let mut names: HashMap<String, Vec<String>> = HashMap::new();
+        for row in statement.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
+            let (item, name) = row?;
+            names.entry(item).or_default().push(name);
+        }
+        Ok(names)
     }
 
     /// How many items have changes the cloud hasn't seen.
@@ -1599,6 +1633,52 @@ pub(crate) mod tests {
         assert_eq!(vault.overview().unwrap().counts["expiring"], 1);
         assert_eq!((search(&vault, "paperwork"), search(&vault, "audio")), (1, 1));
         assert_eq!(search(&vault, "application"), 0);
+        assert_eq!((search(&vault, "papework"), search(&vault, "audoi")), (1, 0));
+    }
+
+    #[test]
+    fn searching_forgives_typos_but_never_reaches_concealed_values() {
+        let (_dir, vault, _) = vault();
+        vault.create_note("Passport details", "Kept in the blue drawer", None).unwrap();
+        vault.create_note("Letters", "", None).unwrap();
+        vault.create_secret("Mail", login(), None).unwrap();
+        let find = |words: &str| {
+            let query = Query { search: words.into(), sort: "name".into(), ..Query::default() };
+            vault.list(&query).unwrap()
+        };
+        let found = find("pasport");
+        assert_eq!((found.len(), found[0].name.as_str()), (1, "Passport details"));
+        assert!(found[0].found.as_ref().unwrap().close);
+        let snippet = find("drawer")[0].found.clone().unwrap().snippet.unwrap();
+        assert_eq!(snippet, "Kept in the blue drawer");
+        assert_eq!(find("robn").len(), 1, "visible fields count");
+        assert!(find("huntr2").is_empty() && find("hunter").is_empty());
+        assert!(find("").iter().all(|i| i.found.is_none()));
+    }
+
+    /// Not a benchmark, only a guard against something accidentally quadratic.
+    #[test]
+    fn searching_a_full_vault_is_quick() {
+        let (_dir, vault, _) = vault();
+        let body = "Meet by the river and bring the blue teapot. ".repeat(40);
+        let sets = (0..5000)
+            .flat_map(|n| {
+                let entity = format!("item:{n:032x}");
+                let version = written(now(), now(), Some(body.clone()), None);
+                vec![
+                    set(&entity, "kind", "note"),
+                    set(&entity, "name", format!("Entry {n}")),
+                    set(&entity, "v:a", json!(version)),
+                    set(&entity, "current", "a"),
+                ]
+            })
+            .collect();
+        vault.commit(sets).unwrap();
+        let started = std::time::Instant::now();
+        assert_eq!(search(&vault, "teapto"), 5000);
+        let took = started.elapsed();
+        eprintln!("5000 notes, 9 MB of text: {took:?}");
+        assert!(took.as_secs() < 20, "{took:?}");
     }
 
     #[test]

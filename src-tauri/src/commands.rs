@@ -16,6 +16,7 @@ use snugg_core::vault::{
     Checkup, ImportReport, Item, ItemDetail, Overview, Patch, Query, Settle, Storage,
 };
 use snugg_core::{Error, Result, Vault};
+use tauri::Theme;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
@@ -801,8 +802,21 @@ fn read_preferences(app: &App) -> Preferences {
     }
 }
 
+/// The window's own frame, menus and file dialogs follow the app's appearance.
+pub fn frame_theme(theme: &str) -> Option<Theme> {
+    match theme {
+        "light" => Some(Theme::Light),
+        "dark" => Some(Theme::Dark),
+        _ => None,
+    }
+}
+
 #[tauri::command(async)]
-pub fn save_preferences(app: State<App>, preferences: Preferences) -> Outcome<()> {
+pub fn save_preferences(
+    window: tauri::WebviewWindow,
+    app: State<App>,
+    preferences: Preferences,
+) -> Outcome<()> {
     if !matches!(preferences.theme.as_str(), "system" | "light" | "dark") {
         return Err(Error::Invalid("That theme doesn't exist.".into()).into());
     }
@@ -822,6 +836,7 @@ pub fn save_preferences(app: State<App>, preferences: Preferences) -> Outcome<()
     settings.sync_minutes = preferences.sync_minutes;
     settings.seen_tour = preferences.seen_tour;
     app.library.save_settings(&settings)?;
+    let _ = window.set_theme(frame_theme(&settings.theme));
     if sync_soon {
         app.request_sync();
     }

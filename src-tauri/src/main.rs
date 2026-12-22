@@ -40,6 +40,7 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 // Match the page before it loads, so nothing flashes.
                 let theme = library.settings().theme;
+                let _ = window.set_theme(commands::frame_theme(&theme));
                 let system = window.theme().is_ok_and(|t| t == Theme::Dark);
                 if theme == "dark" || (theme == "system" && system) {
                     window.set_background_color(Some(Color(0x21, 0x1f, 0x1c, 0xff)))?;

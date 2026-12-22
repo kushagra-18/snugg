@@ -10,6 +10,7 @@ pub mod oauth;
 mod properties;
 pub mod recovery;
 pub mod remote;
+pub mod search;
 pub mod store;
 pub mod sync;
 pub mod vault;
