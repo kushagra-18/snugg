@@ -144,8 +144,11 @@ pub fn register(
         .transpose()
 }
 
-/// Versions of an item that still have content: id, version, author device.
-pub fn versions(db: &Connection, item: &str) -> Result<Vec<(String, Version, String)>> {
+/// A version with its id and the device that wrote it.
+pub type Authored = (String, Version, String);
+
+/// Versions of an item that still have content, newest first.
+pub fn versions(db: &Connection, item: &str) -> Result<Vec<Authored>> {
     let mut statement = db.prepare_cached(
         "SELECT substr(field, 3), value, device FROM registers
          WHERE entity = ?1 AND field >= 'v:' AND field < 'v;' AND value <> 'null'",

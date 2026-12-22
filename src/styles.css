@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+/* Raw values live here and nowhere else. */
+:root {
+  color-scheme: light;
+  --bg: #faf9f6;
+  --side: #eeeae3;
+  --raised: #fffdf9;
+  --line: #e5ded4;
+  --line-strong: #d5ccbf;
+  --ink: #403830;
+  --ink-soft: #6f665b;
+  --ink-faint: #a59c90;
+  --accent: #8a6646;
+  --on-accent: #fffdf9;
+  --tint: #ebe1d4;
+  --hover: #4038300d;
+  --sage: #5c7758;
+  --danger: #a5493d;
+  --veil: #40383047;
+  --lift: 0 1px 1px #4038300a, 0 8px 28px #40383024;
+  --sheet: #fffefb;
+  --nib-shadow: #4038300f;
+  --nib-fur: #b98f68;
+  --nib-fur-light: #cfa67e;
+  --nib-fur-dark: #9a7350;
+  --nib-ear: #e3b7a0;
+  --nib-cream: #f6e9d8;
+  --nib-blush: #e0a48c;
+  --nib-ink: #4a382b;
+  --nib-nose: #b4695c;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #211f1c;
+  --side: #292622;
+  --raised: #302d28;
+  --line: #3d3832;
+  --line-strong: #524b43;
+  --ink: #f0ebe4;
+  --ink-soft: #a9a196;
+  --ink-faint: #787067;
+  --accent: #c3a17d;
+  --on-accent: #261f18;
+  --tint: #453b30;
+  --hover: #f0ebe40f;
+  --sage: #9bb297;
+  --danger: #dc8b7f;
+  --veil: #0000007a;
+  --lift: 0 1px 1px #0003, 0 10px 32px #00000066;
+  --sheet: #3a3630;
+  --nib-shadow: #00000033;
+  --nib-fur: #a98058;
+  --nib-fur-light: #c0966d;
+  --nib-fur-dark: #866243;
+  --nib-ear: #cf9f88;
+  --nib-cream: #ecdcc8;
+  --nib-blush: #cc8c74;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-side: var(--side);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-soft: var(--ink-soft);
+  --color-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-tint: var(--tint);
+  --color-hover: var(--hover);
+  --color-sage: var(--sage);
+  --color-danger: var(--danger);
+  --color-veil: var(--veil);
+  --color-sheet: var(--sheet);
+  --color-transparent: transparent;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Cantarell",
+    "Noto Sans", "Ubuntu", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
+
+  --text-xs: 11px;
+  --text-xs--line-height: 15px;
+  --text-sm: 12px;
+  --text-sm--line-height: 16px;
+  --text-base: 13px;
+  --text-base--line-height: 18px;
+  --text-lg: 15px;
+  --text-lg--line-height: 21px;
+  --text-xl: 21px;
+  --text-xl--line-height: 27px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --shadow-lift: var(--lift);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/18px var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button,
+  [role="menuitem"] {
+    cursor: default;
+  }
+  a {
+    text-decoration: none;
+  }
+  input,
+  textarea,
+  .selectable {
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+  }
+  ::placeholder {
+    color: var(--ink-faint);
+    opacity: 1;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+    outline-offset: 1px;
+  }
+  img {
+    -webkit-user-drag: none;
+  }
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 8px;
+  }
+}
+
+/* Nib breathes. Everything else that moves is a quick fade. */
+.mascot-body {
+  transform-origin: 108px 146px;
+  animation: breathe 4.2s ease-in-out infinite;
+}
+.mascot-head {
+  animation: nod 4.2s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.012, 1.028);
+  }
+}
+@keyframes nod {
+  50% {
+    transform: translateY(-1.2px);
+  }
+}
+.mascot-startled {
+  animation: startled 0.4s ease-out;
+}
+@keyframes startled {
+  25% {
+    transform: translateX(-5px) rotate(-1.5deg);
+  }
+  60% {
+    transform: translateX(4px) rotate(1deg);
+  }
+}
+
+.appear {
+  animation: appear 0.16s ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+.fade {
+  animation: fade 0.14s ease-out;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

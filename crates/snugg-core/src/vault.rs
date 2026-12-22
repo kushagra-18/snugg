@@ -804,7 +804,7 @@ impl Vault {
         Ok(Overview { name, counts, collections, tags })
     }
 
-    fn versions_of(&self, id: &str) -> Result<(Vec<(String, Version, String)>, Option<String>)> {
+    fn versions_of(&self, id: &str) -> Result<(Vec<store::Authored>, Option<String>)> {
         let db = self.db()?;
         let versions = store::versions(&db, id)?;
         let current = store::register(&db, &item(id), "current")?

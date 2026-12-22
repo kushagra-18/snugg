@@ -1,1 +1,116 @@
-fn main() {}
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commands;
+mod device;
+mod failure;
+mod protocol;
+mod state;
+
+use snugg_core::library::Library;
+use tauri::{DragDropEvent, Emitter, Manager, WindowEvent};
+
+use crate::state::{App, lock};
+
+fn main() {
+    tauri::Builder::default()
+        // Two processes writing to one vault would be trouble.
+        .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
+            if let Some(window) = handle.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .register_asynchronous_uri_scheme_protocol("snugg", |context, request, responder| {
+            let handle = context.app_handle().clone();
+            std::thread::spawn(move || responder.respond(protocol::respond(&handle, &request)));
+        })
+        .setup(|app| {
+            // Development builds can use a scratch folder instead of real vaults.
+            let scratch = std::env::var_os("SNUGG_DATA_DIR").filter(|_| cfg!(debug_assertions));
+            let root = match scratch {
+                Some(scratch) => scratch.into(),
+                None => app.path().app_data_dir()?,
+            };
+            app.manage(App::new(Library::new(&root)?));
+            state::start_background_work(app.handle());
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            let WindowEvent::DragDrop(event) = event else { return };
+            let app = window.state::<App>();
+            if app.vault().is_err() {
+                return;
+            }
+            // Paths stay here. The interface only hears that something is hovering.
+            let _ = match event {
+                DragDropEvent::Enter { .. } => window.emit("drag", true),
+                DragDropEvent::Leave => window.emit("drag", false),
+                DragDropEvent::Drop { paths, .. } => {
+                    *lock(&app.dropped) = paths.clone();
+                    window.emit("drag", false).and_then(|()| window.emit("dropped", paths.len()))
+                }
+                _ => Ok(()),
+            };
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::launch,
+            commands::password_strength,
+            commands::create_vault,
+            commands::unlock,
+            commands::unlock_with_device,
+            commands::device_unlock,
+            commands::set_device_unlock,
+            commands::lock_vault,
+            commands::active,
+            commands::find_in_drive,
+            commands::find_in_folder,
+            commands::open_found,
+            commands::remove_vault,
+            commands::overview,
+            commands::list_items,
+            commands::item,
+            commands::text_preview,
+            commands::secret,
+            commands::reveal,
+            commands::copy_field,
+            commands::copy_text,
+            commands::update_item,
+            commands::set_favorite,
+            commands::trash_items,
+            commands::restore_items,
+            commands::purge_items,
+            commands::empty_trash,
+            commands::create_note,
+            commands::save_note,
+            commands::create_secret,
+            commands::save_secret,
+            commands::restore_version,
+            commands::create_collection,
+            commands::rename_collection,
+            commands::delete_collection,
+            commands::set_membership,
+            commands::set_thumbnail,
+            commands::import_files,
+            commands::import_dropped,
+            commands::export_items,
+            commands::back_up,
+            commands::google,
+            commands::connect_google,
+            commands::cancel_google,
+            commands::disconnect_google,
+            commands::sync_status,
+            commands::sync_now,
+            commands::set_sync,
+            commands::save_preferences,
+            commands::google_client_id,
+            commands::set_google_client,
+            commands::rename_vault,
+            commands::change_password,
+            commands::reset_password,
+            commands::new_recovery_key
+        ])
+        .run(tauri::generate_context!())
+        .expect("Snugg couldn't start");
+}

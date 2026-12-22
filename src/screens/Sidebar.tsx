@@ -1,0 +1,339 @@
+import {
+  ChevronsUpDown,
+  CircleAlert,
+  Clock,
+  Cloud,
+  CloudOff,
+  FileText,
+  Folder,
+  Hash,
+  Heart,
+  Image,
+  Inbox,
+  KeyRound,
+  LaptopMinimal,
+  Lock,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Settings,
+  StickyNote,
+  Trash2,
+} from "lucide-react";
+import { type ComponentType, type ReactNode, useRef, useState } from "react";
+
+import { Wordmark } from "../brand/Wordmark";
+import { api, type SyncStatus } from "../lib/api";
+import { ago, count, shortcut } from "../lib/format";
+import { attempt, emptyTrash, go, places, refresh, show, useStore } from "../lib/store";
+import { Confirm, cx, type Entry, IconButton, Menu, RightClick } from "../ui/controls";
+
+const icons: Record<string, ComponentType<{ size?: number; className?: string }>> = {
+  all: Inbox,
+  media: Image,
+  documents: FileText,
+  notes: StickyNote,
+  secrets: KeyRound,
+  favorites: Heart,
+  recent: Clock,
+  trash: Trash2,
+};
+
+function Row({
+  icon,
+  label,
+  number,
+  active,
+  onClick,
+  entries,
+}: {
+  icon: ReactNode;
+  label: string;
+  number?: number;
+  active: boolean;
+  onClick: () => void;
+  entries?: Entry[];
+}) {
+  const row = (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={cx(
+        "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left",
+        active ? "bg-ink/10 font-medium" : "hover:bg-hover",
+      )}
+    >
+      <span className={active ? "text-accent" : "text-soft"}>{icon}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {!!number && (
+        <span className="text-sm font-normal text-soft tabular-nums">{number.toLocaleString()}</span>
+      )}
+    </button>
+  );
+  return entries ? <RightClick entries={entries}>{row}</RightClick> : row;
+}
+
+/** Renames in place, like a file. */
+function NameField({ value, onDone }: { value: string; onDone: (name: string | null) => void }) {
+  const finished = useRef(false);
+  const finish = (name: string | null) => {
+    if (finished.current) return;
+    finished.current = true;
+    onDone(name?.trim() || null);
+  };
+  return (
+    <div className="flex h-7 items-center gap-2 px-2">
+      <Folder size={15} className="shrink-0 text-soft" />
+      <input
+        autoFocus
+        defaultValue={value}
+        aria-label="Collection name"
+        onFocus={(e) => e.target.select()}
+        onBlur={(e) => finish(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") finish(e.currentTarget.value);
+          if (e.key === "Escape") finish(null);
+        }}
+        className="-ml-1 h-[22px] w-full min-w-0 rounded-sm border border-accent bg-raised px-1 outline-none"
+      />
+    </div>
+  );
+}
+
+export function describeSync(sync: SyncStatus): { text: string; icon: ReactNode; bad?: boolean } {
+  switch (sync.state) {
+    case "off":
+      return { text: "On this computer only", icon: <LaptopMinimal size={14} /> };
+    case "syncing": {
+      const p = sync.progress;
+      const verb = p?.phase === "receiving" ? "Receiving" : "Sending";
+      return {
+        text: p?.total ? `${verb} ${p.done + 1} of ${p.total}` : "Checking Drive",
+        icon: <RefreshCw size={14} className="animate-spin [animation-duration:1.8s]" />,
+      };
+    }
+    case "offline":
+      return { text: "Offline. Will sync later", icon: <CloudOff size={14} /> };
+    case "not-connected":
+      return { text: "Drive needs connecting", icon: <CloudOff size={14} />, bad: true };
+    case "error":
+      return { text: "Sync ran into a problem", icon: <CircleAlert size={14} />, bad: true };
+    default:
+      if (sync.damaged)
+        return {
+          text: `${count(sync.damaged, "damaged file")} in Drive`,
+          icon: <CircleAlert size={14} />,
+          bad: true,
+        };
+      return {
+        text: sync.last_synced ? `Synced ${ago(sync.last_synced)}` : "Ready to sync",
+        icon: <Cloud size={14} />,
+      };
+  }
+}
+
+export function Sidebar() {
+  const { overview, place, sync, vaults, vaultId, platform } = useStore();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [emptying, setEmptying] = useState(false);
+  const status = describeSync(sync);
+
+  const leaveFor = async (id: string | null) => {
+    await api.lock();
+    useStore.setState(id ? { vaultId: id, phase: "locked" } : { phase: "welcome" });
+  };
+  const deleteCollection = async (id: string) => {
+    if (!(await attempt(api.deleteCollection(id).then(() => true)))) return;
+    if (place.collection === id) go({ view: "all" });
+    else await refresh();
+  };
+
+  return (
+    <nav aria-label="Vault" className="flex h-full flex-col bg-side">
+      <div
+        data-tauri-drag-region
+        className={cx("flex h-[52px] shrink-0 items-center", platform === "macos" ? "justify-end pr-4" : "px-4")}
+      >
+        <Wordmark height={16} className="pointer-events-none text-soft" />
+      </div>
+      <div className="px-2.5 pb-2">
+        <Menu
+          width={204}
+          entries={[
+            ...vaults.map((v) => ({
+              label: v.id === vaultId ? (overview?.name ?? v.name) : v.name,
+              checked: v.id === vaultId,
+              run: () => void (v.id !== vaultId && leaveFor(v.id)),
+            })),
+            "divider",
+            { label: "Add a vault…", checked: false, run: () => void leaveFor(null) },
+          ]}
+        >
+          <button
+            type="button"
+            className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover"
+          >
+            <span className="min-w-0 flex-1 truncate text-lg font-semibold">
+              {overview?.name ?? " "}
+            </span>
+            <ChevronsUpDown size={13} className="text-faint" />
+          </button>
+        </Menu>
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-px overflow-y-auto px-2.5 pb-3">
+        {Object.entries(places).map(([view, label]) => {
+          const Icon = icons[view]!;
+          const active = place.view === view && !place.collection && !place.tag;
+          return (
+            <div key={view} className={view === "favorites" ? "pt-3" : undefined}>
+              <Row
+                icon={<Icon size={15} />}
+                label={label}
+                number={overview?.counts[view]}
+                active={active}
+                onClick={() => go({ view })}
+                entries={
+                  view === "trash"
+                    ? [
+                        {
+                          label: "Empty Trash…",
+                          icon: <Trash2 size={14} />,
+                          disabled: !overview?.counts.trash,
+                          run: () => setEmptying(true),
+                        },
+                      ]
+                    : undefined
+                }
+              />
+            </div>
+          );
+        })}
+
+        <div className="flex items-center justify-between pt-4 pb-0.5 pl-2">
+          <h2 className="text-sm font-semibold text-soft">Collections</h2>
+          <IconButton label="New collection" className="size-6!" onClick={() => setEditing("new")}>
+            <Plus size={14} />
+          </IconButton>
+        </div>
+        {overview?.collections.map((c) =>
+          editing === c.id ? (
+            <NameField
+              key={c.id}
+              value={c.name}
+              onDone={(name) => {
+                setEditing(null);
+                if (name && name !== c.name)
+                  void attempt(api.renameCollection(c.id, name)).then(refresh);
+              }}
+            />
+          ) : (
+            <Row
+              key={c.id}
+              icon={<Folder size={15} />}
+              label={c.name}
+              number={c.count}
+              active={place.collection === c.id}
+              onClick={() => go({ collection: c.id })}
+              entries={[
+                { label: "Rename", icon: <Pencil size={14} />, run: () => setTimeout(() => setEditing(c.id)) },
+                {
+                  label: "Delete collection…",
+                  icon: <Trash2 size={14} />,
+                  danger: true,
+                  run: () => setRemoving(c),
+                },
+              ]}
+            />
+          ),
+        )}
+        {editing === "new" && (
+          <NameField
+            value=""
+            onDone={(name) => {
+              setEditing(null);
+              if (name)
+                void attempt(api.createCollection(name)).then((id) => id && go({ collection: id }));
+            }}
+          />
+        )}
+        {!overview?.collections.length && editing !== "new" && (
+          <p className="px-2 text-sm text-soft">Group things that belong together.</p>
+        )}
+
+        {!!overview?.tags.length && (
+          <>
+            <h2 className="pt-4 pb-1.5 pl-2 text-sm font-semibold text-soft">Tags</h2>
+            {overview.tags.map((tag) => (
+              <Row
+                key={tag}
+                icon={<Hash size={14} />}
+                label={tag}
+                active={place.tag === tag}
+                onClick={() => go({ tag })}
+              />
+            ))}
+          </>
+        )}
+      </div>
+
+      <footer className="border-t border-line-strong/60 px-2.5 py-2">
+        <button
+          type="button"
+          title={sync.message ?? undefined}
+          onClick={() =>
+            sync.state === "idle" || sync.state === "offline"
+              ? void api.syncNow()
+              : show({ type: "settings", tab: "sync" })
+          }
+          className={cx(
+            "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover",
+            status.bad ? "text-danger" : "text-soft",
+          )}
+        >
+          {status.icon}
+          <span className="truncate text-sm">{status.text}</span>
+        </button>
+        <div className="mt-0.5 flex items-center">
+          <button
+            type="button"
+            title={`Lock vault (${shortcut("L")})`}
+            onClick={() => void api.lock()}
+            className="flex h-7 flex-1 items-center gap-2 rounded-md px-2 text-left hover:bg-hover"
+          >
+            <Lock size={14} className="text-soft" /> Lock vault
+          </button>
+          <IconButton
+            label="Settings"
+            hint={shortcut(",")}
+            onClick={() => show({ type: "settings", tab: "general" })}
+          >
+            <Settings size={15} />
+          </IconButton>
+        </div>
+      </footer>
+
+      {removing && (
+        <Confirm
+          title={`Delete “${removing.name}”?`}
+          description="Only the collection goes. Everything in it stays in your vault."
+          action="Delete collection"
+          onConfirm={() => void deleteCollection(removing.id)}
+          onClose={() => setRemoving(null)}
+        />
+      )}
+      {emptying && (
+        <Confirm
+          title="Empty the Trash?"
+          description="These items will be gone from every device, and there's no way to get them back."
+          action="Empty Trash"
+          onConfirm={() => void emptyTrash()}
+          onClose={() => setEmptying(false)}
+        />
+      )}
+    </nav>
+  );
+}
