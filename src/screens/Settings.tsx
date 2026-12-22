@@ -1,7 +1,6 @@
 import { Info, RefreshCw, Shield, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { Mascot } from "../brand/Mascot";
 import { Wordmark } from "../brand/Wordmark";
 import { api, backend, failure, type Google, type Progress } from "../lib/api";
 import { bytes, count } from "../lib/format";
@@ -305,8 +304,7 @@ function Sync() {
 const About = () => (
   <div className="grid h-full place-items-center pb-6 text-center">
     <div>
-      <Mascot size={120} className="mx-auto" />
-      <Wordmark height={26} className="mx-auto mt-4" />
+      <Wordmark height={26} className="mx-auto" />
       <p className="mt-2 text-soft">Your little safe. Everywhere.</p>
       <p className="mt-4 text-sm text-soft">Version {useStore.getState().version}</p>
       <p className="mt-1 max-w-64 text-sm text-soft">

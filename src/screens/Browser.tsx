@@ -115,7 +115,7 @@ function Rows({
       aria-label={label}
       aria-multiselectable
       onMouseDown={(e) => e.button === 0 && clearSelection()}
-      className="min-h-0 flex-1 overflow-y-auto px-4"
+      className="min-h-0 flex-1 overflow-y-auto px-4 [scrollbar-gutter:stable]"
     >
       <div className="relative w-full" style={{ height: rows.getTotalSize() }}>
         {rows.getVirtualItems().map((row) => (
@@ -215,7 +215,7 @@ function Gallery({ width, label }: { width: number; label: string }) {
   );
 }
 
-const template = "minmax(180px,1fr) 128px 76px 104px 26px";
+const template = "minmax(120px,1fr) minmax(76px,128px) 72px 88px 22px";
 
 function Table({ label }: { label: string }) {
   const { items, selection, sort, descending } = useStore();
@@ -234,7 +234,7 @@ function Table({ label }: { label: string }) {
   return (
     <>
       <div
-        className="mx-4 grid h-7 shrink-0 gap-3 border-b border-line px-2 text-sm text-soft"
+        className="mr-[27px] ml-4 grid h-7 shrink-0 gap-3 border-b border-line px-2 text-sm text-soft"
         style={{ gridTemplateColumns: template }}
       >
         <Head id="name">Name</Head>

@@ -25,8 +25,9 @@ import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { Wordmark } from "../brand/Wordmark";
 import { api, type SyncStatus } from "../lib/api";
 import { ago, count, shortcut } from "../lib/format";
-import { attempt, emptyTrash, go, leaveFor, places, refresh, show, useStore } from "../lib/store";
+import { attempt, go, leaveFor, places, refresh, show, useStore } from "../lib/store";
 import { Confirm, cx, type Entry, IconButton, Menu, RightClick } from "../ui/controls";
+import { EmptyTrash } from "./EmptyTrash";
 
 const icons: Record<string, ComponentType<{ size?: number; className?: string }>> = {
   all: Inbox,
@@ -321,15 +322,7 @@ export function Sidebar() {
           onClose={() => setRemoving(null)}
         />
       )}
-      {emptying && (
-        <Confirm
-          title="Empty the Trash?"
-          description="These items will be gone from every device, and there's no way to get them back."
-          action="Empty Trash"
-          onConfirm={() => void emptyTrash()}
-          onClose={() => setEmptying(false)}
-        />
-      )}
+      {emptying && <EmptyTrash onClose={() => setEmptying(false)} />}
     </nav>
   );
 }

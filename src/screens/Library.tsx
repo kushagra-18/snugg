@@ -1,4 +1,4 @@
-import { ArrowDownUp, Import, KeyRound, LayoutGrid, List, PanelRight, Plus, Search, StickyNote, X } from "lucide-react";
+import { ArrowDownUp, Import, KeyRound, LayoutGrid, List, PanelRight, Plus, Search, StickyNote, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Mascot } from "../brand/Mascot";
@@ -24,6 +24,7 @@ import {
 } from "../lib/store";
 import { Button, cx, IconButton, Menu, Sheet } from "../ui/controls";
 import { Browser, rowStep } from "./Browser";
+import { EmptyTrash } from "./EmptyTrash";
 import { Inspector } from "./Inspector";
 import { NoteEditor } from "./NoteEditor";
 import { Preview } from "./Preview";
@@ -42,8 +43,10 @@ const sorts: [Sort, string][] = [
 function Toolbar({ title }: { title: string }) {
   const { items, search, sort, descending, layout, inspector, selection, loaded } = useStore();
   const chosen = selection.ids.size;
+  const inTrash = useStore((s) => s.place.view === "trash" && !s.place.collection);
+  const [emptying, setEmptying] = useState(false);
   return (
-    <header data-tauri-drag-region className="flex h-[52px] shrink-0 items-center gap-1 pr-3 pl-5">
+    <header data-tauri-drag-region className="@container flex h-[52px] shrink-0 items-center gap-1 pr-3 pl-5">
       <div className="pointer-events-none min-w-0 flex-1">
         <h1 className="truncate text-lg leading-5 font-semibold">{title}</h1>
         <p className="h-4 truncate text-sm text-soft">
@@ -96,20 +99,29 @@ function Toolbar({ title }: { title: string }) {
         <PanelRight size={16} />
       </IconButton>
       <span className="w-1" />
-      <Menu
-        align="end"
-        entries={[
-          { label: "New note", icon: <StickyNote size={14} />, hint: shortcut("N"), run: () => void newNote() },
-          { label: "New secret…", icon: <KeyRound size={14} />, run: () => show({ type: "secret-editor", id: null }) },
-        ]}
-      >
-        <Button aria-label="New item">
-          <Plus size={14} /> New
+      {inTrash ? (
+        <Button disabled={!items.length} onClick={() => setEmptying(true)}>
+          <Trash2 size={14} /> Empty Trash
         </Button>
-      </Menu>
-      <Button look="primary" onClick={() => void bringIn(api.importFiles(useStore.getState().place.collection))}>
-        <Import size={14} /> Add files
-      </Button>
+      ) : (
+        <>
+          <Menu
+            align="end"
+            entries={[
+              { label: "New note", icon: <StickyNote size={14} />, hint: shortcut("N"), run: () => void newNote() },
+              { label: "New secret…", icon: <KeyRound size={14} />, run: () => show({ type: "secret-editor", id: null }) },
+            ]}
+          >
+            <Button aria-label="New item">
+              <Plus size={14} /> <span className="@max-xl:hidden">New</span>
+            </Button>
+          </Menu>
+          <Button look="primary" aria-label="Add files" onClick={() => void bringIn(api.importFiles(useStore.getState().place.collection))}>
+            <Import size={14} /> <span className="@max-xl:hidden">Add files</span>
+          </Button>
+        </>
+      )}
+      {emptying && <EmptyTrash onClose={() => setEmptying(false)} />}
     </header>
   );
 }
