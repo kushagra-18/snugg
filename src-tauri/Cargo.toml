@@ -1,0 +1,20 @@
+[package]
+name = "snugg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Your little safe. Everywhere."
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+arboard = "3"
+keyring = "4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+snugg-core = { path = "../crates/snugg-core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+zeroize = "1"
