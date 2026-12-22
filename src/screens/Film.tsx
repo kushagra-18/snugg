@@ -64,23 +64,28 @@ export const things: ReactNode[] = [
   </g>,
   <g key="note">
     <rect x="-34" y="-44" width="68" height="88" rx="6" fill="var(--sheet)" stroke="var(--line-strong)" />
-    <path d="M-22-28h30" {...line} stroke="var(--ink)" strokeWidth="4.500" />
-    <path d="M-22-13h44M-22-2h44M-22 9h38M-22 20h44M-22 31h20" {...line} stroke="var(--line-strong)" strokeWidth="3" />
+    <path d="M-34-36v-2a6 6 0 0 1 6-6h56a6 6 0 0 1 6 6v2Z" fill="#c29a4a" />
+    <path d="M-22-23h28" {...line} stroke="var(--ink)" strokeWidth="4.500" />
+    <path d="M-8-7h30M-8 9h24M-8 25h28" {...line} stroke="var(--line-strong)" strokeWidth="3.500" />
+    <rect x="-24" y="-11.500" width="9" height="9" rx="2.500" fill="#c29a4a" />
+    <path d="M-22.500 4.500h6a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500h-6a1.500 1.500 0 0 1-1.500-1.500v-6a1.500 1.500 0 0 1 1.500-1.500ZM-22.500 20.500h6a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500h-6a1.500 1.500 0 0 1-1.500-1.500v-6a1.500 1.500 0 0 1 1.500-1.500Z" {...line} stroke="#c29a4a" strokeWidth="1.600" />
   </g>,
   <g key="secret">
-    <rect x="-47" y="-31" width="94" height="62" rx="8" fill="var(--tint)" stroke="var(--line-strong)" />
-    <circle cx="33" cy="-18" r="4.500" fill="var(--bg)" stroke="var(--line-strong)" />
-    <g {...line} stroke="var(--accent)" strokeWidth="4">
-      <circle cx="-30" cy="-12" r="7" />
-      <path d="M-23-12h18v6M-12-12v5" />
+    <rect x="-48" y="-31" width="96" height="62" rx="8" fill="#47728a" />
+    <path d="M-48 11c20-14 36-5 52-2s30 11 44-12v26a8 8 0 0 1-8 8h-80a8 8 0 0 1-8-8Z" fill="#fff" opacity=".1" />
+    <path d="M-48 21c24-9 40 2 58 0s26-9 38-7v9a8 8 0 0 1-8 8h-80a8 8 0 0 1-8-8Z" fill="#fff" opacity=".1" />
+    <g {...line} stroke="#fffdf9" strokeWidth="4">
+      <circle cx="-30" cy="-13" r="7" />
+      <path d="M-23-13h18v6M-12-13v5" />
     </g>
-    {[0, 1, 2, 3, 4, 5].map((n) => <circle key={n} cx={-34 + n * 12} cy="15" r="3.600" fill="var(--accent)" opacity=".6" />)}
+    {[0, 1, 2, 3, 4, 5].map((n) => <circle key={n} cx={-35 + n * 10} cy="17" r="3.200" fill="#fffdf9" opacity=".85" />)}
   </g>,
   <g key="file">
     <path d="M-34-37a7 7 0 0 1 7-7h38l23 23v58a7 7 0 0 1-7 7h-54a7 7 0 0 1-7-7Z" fill="var(--sheet)" stroke="var(--line-strong)" />
-    <path d="M11-44v16a7 7 0 0 0 7 7h16Z" fill="var(--side)" stroke="var(--line-strong)" strokeLinejoin="round" />
-    <path d="M-20-10h38M-20 1h38M-20 12h24" {...line} stroke="#b4695c" strokeWidth="3" opacity=".55" />
-    <text x="-21" y="34" fontSize="13" fontWeight="700" fill="#b4695c">PDF</text>
+    <path d="M11-44v16a7 7 0 0 0 7 7h16Z" fill="#b4695c" opacity=".3" />
+    <path d="M-20-16h38M-20-5h38M-20 6h24" {...line} stroke="#b4695c" strokeWidth="3" opacity=".7" />
+    <path d="M-34 18h68v19a7 7 0 0 1-7 7h-54a7 7 0 0 1-7-7Z" fill="#b4695c" />
+    <text y="35.500" textAnchor="middle" fontSize="13" fontWeight="700" letterSpacing=".8" fill="#fffdf9">PDF</text>
   </g>,
 ];
 
@@ -144,11 +149,12 @@ function Connecting({ t }: { t: number }) {
   return (
     <g>
       <path d="M-157-94a5 5 0 0 1 5-5h67v194h-67a5 5 0 0 1-5-5Z" fill="var(--side)" />
-      <Label x={-147} y={-78} size={9} weight={600}>My vault</Label>
-      {["Everything", "Photos", "Notes", "Secrets"].map((name, n) => (
+      <Label x={-147} y={-78} size={9} weight={600}>Home</Label>
+      {[["All Items", "accent"], ["Photos", "sky"], ["Notes", "sand"], ["Secrets", "moss"]].map(([name, tone], n) => (
         <g key={name}>
-          {n === 0 && <rect x="-151" y="-69" width="60" height="14" rx="3.500" fill="var(--ink)" opacity=".1" />}
-          <Label x={-146} y={-59.200 + n * 15} size={7.500}>{name}</Label>
+          {n === 0 && <rect x="-151" y="-69" width="60" height="14" rx="4" fill="var(--raised)" stroke="var(--line)" strokeWidth=".7" />}
+          <rect x="-146.500" y={-64.500 + n * 15} width="5" height="5" rx="1.600" fill={`var(--${tone})`} />
+          <Label x={-137.500} y={-59.300 + n * 15} size={7.200}>{name!}</Label>
         </g>
       ))}
       <path d="M-157 74h72" stroke="var(--line-strong)" strokeWidth=".7" />
@@ -161,7 +167,7 @@ function Connecting({ t }: { t: number }) {
         <At key={n} x={-42 + (n % 2) * 76 + 30} y={-46 + Math.floor(n / 2) * 72} s={0.52}>{thing}</At>
       ))}
 
-      <rect x="-157" y="-99" width="314" height="194" rx="5" fill="#403830" opacity={0.3 * clamp(settings)} />
+      <rect x="-157" y="-99" width="314" height="194" rx="5" fill="#33281f" opacity={0.35 * clamp(settings)} />
       <At x={0} y={-2 + (1 - settings) * 7} o={clamp(settings)}>
         <rect x="-122" y="-76" width="244" height="152" rx="7" fill="var(--bg)" stroke="var(--line-strong)" />
         <path d="M-122-69a7 7 0 0 1 7-7h51V76h-51a7 7 0 0 1-7-7Z" fill="var(--side)" />
@@ -330,7 +336,7 @@ function Captions({ t }: { t: number }) {
     const shown = during(t, at + (n ? 0.25 : 0.1), at + 0.75) * (1 - during(t, until - 0.3, until));
     return (
       <g key={at} opacity={shown} transform={`translate(0 ${((1 - during(t, at, at + 0.75)) * 9).toFixed(2)})`} textAnchor="middle">
-        <text x="480" y="472" fontSize="27" fontWeight="600" letterSpacing="-.3" fill="var(--ink)">{title}</text>
+        <text x="480" y="472" fontSize="29" fontWeight="600" fontFamily="var(--font-display)" fill="var(--ink)">{title}</text>
         <text x="480" y="502" fontSize="16.500" fill="var(--ink-soft)">{text}</text>
       </g>
     );
