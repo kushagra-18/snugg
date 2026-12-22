@@ -29,7 +29,7 @@ const Asleep = ({ x, y, gap = 9 }: { x: number; y: number; gap?: number }) => (
   </g>
 );
 
-const Apple = () => (
+export const Apple = () => (
   <svg viewBox="0 0 100 100" aria-hidden="true">
     <path d="M50 32c-9-8-34-6-34 20 0 21 14 38 25 38 4 0 6-2 9-2s5 2 9 2c11 0 25-17 25-38 0-26-25-28-34-20Z" fill="#c9604a" />
     <path d="M24 50c0-9 5-14 12-15" {...line} stroke="#e6927b" strokeWidth="5" />
@@ -39,7 +39,7 @@ const Apple = () => (
   </svg>
 );
 
-const Window = () => (
+export const Window = () => (
   <svg viewBox="0 0 100 100" aria-hidden="true">
     <path d="M17 88V48a33 33 0 0 1 66 0v40Z" fill="#b98f68" />
     <path d="M25 84V48a25 25 0 0 1 50 0v36Z" fill="#8fbccb" />
@@ -52,7 +52,7 @@ const Window = () => (
   </svg>
 );
 
-const Penguin = () => (
+export const Penguin = () => (
   <svg viewBox="0 0 100 100" aria-hidden="true">
     <path d="M50 8c17 0 25 13 25 30 0 10 9 19 9 33 0 15-15 21-34 21S16 86 16 71c0-14 9-23 9-33C25 21 33 8 50 8Z" fill="#4b5a68" />
     <path d="M50 27c5-7 17-4 17 8 0 9-4 11-1 18 4 8 7 13 7 19 0 11-10 15-23 15s-23-4-23-15c0-6 3-11 7-19 3-7-1-9-1-18 0-12 12-15 17-8Z" fill="#fff3dc" />
@@ -63,7 +63,7 @@ const Penguin = () => (
 );
 
 /** Two phones in one bed, not quite ready to get up. */
-const Phones = () => (
+export const Phones = () => (
   <svg viewBox="0 0 168 104" aria-hidden="true">
     <rect x="4" y="22" width="160" height="58" rx="12" fill="#8a6446" />
     <rect x="22" y="26" width="124" height="34" rx="14" fill="#fff3dc" />
