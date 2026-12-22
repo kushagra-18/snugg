@@ -1,3 +1,4 @@
+import { DriveMark } from "../brand/DriveLogo";
 import { useEffect, useState } from "react";
 
 import { type Activity, api, type Google } from "../lib/api";
@@ -43,8 +44,7 @@ const Between = () => (
   <svg viewBox="0 0 400 132" aria-hidden="true" className="block w-full bg-tint/60">
     <path d="M96 78C110 34 140 26 164 32M304 78c-14-44-44-52-68-46" fill="none" stroke="var(--sky)" strokeWidth="2.500" strokeLinecap="round" strokeDasharray="1 8" className="trail" />
     <path d="M168 58a17 17 0 0 1-2-34 25 25 0 0 1 47-7 20 20 0 0 1 21 41Z" fill="var(--raised)" stroke="var(--sky)" strokeWidth="2" />
-    <path d="M194 40v-4a6 6 0 0 1 12 0v4" fill="none" stroke="var(--sky)" strokeWidth="2.500" />
-    <rect x="190.500" y="39" width="19" height="13" rx="3" fill="var(--sky)" />
+    <g transform="translate(185.500 22) scale(.33)"><DriveMark /></g>
     <g>
       <rect x="52" y="66" width="84" height="54" rx="6" fill="var(--bezel)" />
       <rect x="56" y="70" width="76" height="46" rx="3" fill="var(--bg)" />

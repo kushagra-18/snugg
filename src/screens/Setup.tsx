@@ -1,6 +1,7 @@
-import { ArrowLeft, Check, Cloud, Copy, Download, HardDrive, KeyRound } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, HardDrive, KeyRound } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { DriveLogo } from "../brand/DriveLogo";
 import { Nib } from "../brand/Nib";
 import { Scene } from "../brand/Scene";
 import { Wordmark } from "../brand/Wordmark";
@@ -382,7 +383,7 @@ function Create({ onBack }: { onBack: () => void }) {
           <div role="radiogroup" aria-label="Where to keep it" className="space-y-2">
             <span className="mb-1 block text-sm font-medium text-soft">Where to keep it</span>
             <Option
-              icon={<Cloud size={17} />}
+              icon={<DriveLogo size={17} />}
               title="Here and in my Google Drive"
               text="Open it on your other computers too."
               checked={drive}
@@ -498,7 +499,7 @@ function OpenExisting({ onBack }: { onBack: () => void }) {
         <Heading title="Open an existing vault">Where is it now?</Heading>
         <div className="space-y-2">
           <Option
-            icon={<Cloud size={17} />}
+            icon={<DriveLogo size={17} />}
             title="In my Google Drive"
             text="Sign in and pick from the vaults you have there."
             checked={false}

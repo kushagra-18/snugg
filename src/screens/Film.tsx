@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { DriveMark } from "../brand/DriveLogo";
 import { Mascot } from "../brand/Mascot";
 
 /**
@@ -116,10 +117,11 @@ const Laptop = ({ children }: { children?: ReactNode }) => (
   </g>
 );
 
-/** Drive, drawn as a plain cloud. Google's logo isn't ours to redraw. */
+/** The internet, with Drive's logo on it. */
 const Cloud = () => (
   <g>
     <path d="M-72 46a38 38 0 0 1-6-75 54 54 0 0 1 103-13 44 44 0 0 1 49 88Z" fill="var(--raised)" stroke="var(--line-strong)" strokeWidth="2.500" />
+    <g transform="translate(-19 -64) scale(.5)"><DriveMark /></g>
   </g>
 );
 
@@ -150,13 +152,13 @@ function Connecting({ t }: { t: number }) {
       <Label x={-147} y={-78} size={9} weight={600}>Home</Label>
       <g transform={`translate(-121 -52) scale(${1 - 0.05 * press(t, CLICKS.card)})`}>
         <rect x="-31" y="-18" width="62" height={mix(38, 24, clamp(done))} rx="5" fill="var(--raised)" stroke="var(--sky)" strokeWidth=".9" />
-        <path d="M-23-5.500a3.700 3.700 0 0 1-.4-7.400 5.300 5.300 0 0 1 10-1.300 4.300 4.300 0 0 1 4.200 8.700Z" transform="translate(-7.500 -1.200) scale(.72)" fill="var(--sky)" />
-        <Label x={-11.500} y={-7.500} size={6.200} weight={600}>Google Drive</Label>
+        <g transform="translate(-26.500 -11.500) scale(.128)"><DriveMark /></g>
+        <Label x={-12.500} y={-7.500} size={5.900} weight={600}>Google Drive</Label>
         <At o={1 - clamp(done)}>
           <rect x="-26" y="4" width="52" height="11" rx="3" fill="var(--accent)" />
           <Label x={0} y={11.700} size={6.200} weight={600} anchor="middle" fill="var(--on-accent)">Connect</Label>
         </At>
-        <At o={clamp(done)}><Label x={-11.500} y={0.800} size={5.400} fill="var(--ink-soft)">Synced</Label></At>
+        <At o={clamp(done)}><Label x={-12.500} y={0.800} size={5.400} fill="var(--ink-soft)">Synced</Label></At>
       </g>
       <g transform={`translate(0 ${mix(0, -14, clamp(done))})`}>
         {[["All Items", "accent"], ["Photos", "sky"], ["Notes", "sand"], ["Secrets", "moss"]].map(([name, tone], n) => (

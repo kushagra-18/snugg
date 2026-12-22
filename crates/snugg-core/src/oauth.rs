@@ -55,6 +55,10 @@ pub trait TokenStore: Send + Sync {
     fn load(&self) -> Result<Option<Zeroizing<String>>>;
     fn save(&self, refresh_token: &str) -> Result<()>;
     fn clear(&self) -> Result<()>;
+    /// Whether there is a token, without reading it if the store can tell.
+    fn exists(&self) -> bool {
+        matches!(self.load(), Ok(Some(_)))
+    }
 }
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
@@ -109,7 +113,7 @@ impl Session {
     }
 
     pub fn is_connected(&self) -> bool {
-        matches!(self.store.load(), Ok(Some(_)))
+        self.store.exists()
     }
 
     /// Runs one sign-in. `open` receives the address for the system browser.

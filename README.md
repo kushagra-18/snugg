@@ -94,3 +94,5 @@ That's a summary, and the [license](LICENSE) is what counts. It covers the code,
 not the name: please don't present your own version as the official Snugg.
 
 Copyright © 2026 the Snugg contributors.
+
+Google Drive is a trademark of Google LLC. Snugg isn't made or endorsed by Google.

@@ -748,6 +748,7 @@ pub fn sync_activity(app: State<App>) -> Vec<Activity> {
 
 #[tauri::command(async)]
 pub fn sync_now(app: State<App>) {
+    device::ask_again();
     app.request_sync();
 }
 

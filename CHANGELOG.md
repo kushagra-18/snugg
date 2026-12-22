@@ -8,6 +8,8 @@
   a choice.
 - Connecting Google Drive is a normal sign-in. You no longer need to make your own
   Google client, though you still can.
+- Your computer asks about the keychain far less. Snugg looks without reading where
+  it can, and reads your Google sign-in at most once each time it runs.
 - Help, privacy and terms are linked from About, and privacy from the Drive sign-in.
 
 ## 0.3.0

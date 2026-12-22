@@ -547,3 +547,26 @@ fn drive_problems_become_clear_errors() {
     let offline = self::session(&gone, true);
     assert!(matches!(put(&drive(&offline, &crypto::new_id())), Err(Error::Offline)));
 }
+
+/// Reading the store can put a password prompt on screen, so checking whether
+/// an account is connected must not do it.
+#[test]
+fn checking_the_connection_does_not_read_the_token() {
+    struct OnlyLook;
+    impl TokenStore for OnlyLook {
+        fn load(&self) -> Result<Option<Zeroizing<String>>> {
+            panic!("read the token")
+        }
+        fn save(&self, _: &str) -> Result<()> {
+            Ok(())
+        }
+        fn clear(&self) -> Result<()> {
+            Ok(())
+        }
+        fn exists(&self) -> bool {
+            true
+        }
+    }
+    let session = Session::new(Client::default(), Endpoints::default(), Arc::new(OnlyLook));
+    assert!(session.is_connected());
+}

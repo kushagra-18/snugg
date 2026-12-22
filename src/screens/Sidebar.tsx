@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
+import { DriveLogo } from "../brand/DriveLogo";
 import { Nib } from "../brand/Nib";
 import { Wordmark } from "../brand/Wordmark";
 import { api, type SyncStatus } from "../lib/api";
@@ -166,6 +167,8 @@ function DriveCard() {
   const sync = useStore((s) => s.sync);
   const status = describeSync(sync);
   const off = sync.state === "off";
+  // The logo alone means all is well. Anything else gets a small mark on it.
+  const badge = status.bad || ["syncing", "offline", "paused"].includes(sync.state);
   const p = sync.state === "syncing" ? sync.progress : null;
   return (
     <div className="relative mb-2.5">
@@ -179,8 +182,13 @@ function DriveCard() {
         )}
       >
         <span className={cx("flex items-center gap-2.5", !off && "pr-7")}>
-          <span className={cx("grid size-8 shrink-0 place-items-center rounded-md", status.bad ? "bg-danger/12 text-danger" : "bg-sky/15 text-sky")}>
-            {off ? <Cloud size={17} /> : status.icon}
+          <span className="relative grid size-8 shrink-0 place-items-center">
+            <DriveLogo size={24} />
+            {badge && (
+              <span className={cx("absolute -right-1 -bottom-0.5 grid size-4 place-items-center rounded-full bg-raised [&>svg]:size-3", status.bad ? "text-danger" : "text-soft")}>
+                {status.icon}
+              </span>
+            )}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Google Drive</span>
