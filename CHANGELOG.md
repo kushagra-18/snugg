@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1
+## 0.3.2
 
 - Google Drive is the first thing in the sidebar. It shows what sync is doing, and
   opens a window of its own instead of a tab in Settings.
