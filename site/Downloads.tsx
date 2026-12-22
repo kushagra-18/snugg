@@ -29,13 +29,28 @@ const Asleep = ({ x, y, gap = 9 }: { x: number; y: number; gap?: number }) => (
   </g>
 );
 
+/** Somebody couldn't wait. The bites are out of the left, with the core showing. */
+const bites = [[19, 33, 13], [13, 53, 17], [22, 75, 14]] as const;
+const whole = "M50 32c-9-8-34-6-34 20 0 21 14 38 25 38 4 0 6-2 9-2s5 2 9 2c11 0 25-17 25-38 0-26-25-28-34-20Z";
+const Bitten = ({ id, more }: { id: string; more: number }) => (
+  <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+    <rect width="100" height="100" fill="#fff" />
+    {bites.map(([x, y, r]) => <circle key={y} cx={x} cy={y} r={r + more} fill="#000" />)}
+  </mask>
+);
 export const Apple = () => (
   <svg viewBox="0 0 100 100" aria-hidden="true">
-    <path d="M50 32c-9-8-34-6-34 20 0 21 14 38 25 38 4 0 6-2 9-2s5 2 9 2c11 0 25-17 25-38 0-26-25-28-34-20Z" fill="#c9604a" />
-    <path d="M24 50c0-9 5-14 12-15" {...line} stroke="#e6927b" strokeWidth="5" />
+    <Bitten id="apple-flesh" more={0} />
+    <Bitten id="apple-skin" more={8} />
+    <path d={whole} fill="#fbeccb" mask="url(#apple-flesh)" />
+    <path d={whole} fill="#c9604a" mask="url(#apple-skin)" />
+    <path d="M77 48c0-8-4-12-10-13" {...line} stroke="#e6927b" strokeWidth="5" />
+    <ellipse cx="33.500" cy="50" rx="1.800" ry="3.200" fill="#6b4630" transform="rotate(14 33.500 50)" />
+    <ellipse cx="33" cy="61" rx="1.800" ry="3.200" fill="#6b4630" transform="rotate(-12 33 61)" />
     <path d="M50 33c0-8 1-14 5-20" {...line} stroke="#7b5437" strokeWidth="5" />
     <path d="M56 21c4-10 14-13 24-11-1 10-11 17-24 11Z" fill="#8aa565" />
-    <Asleep x={50} y={60} />
+    <g fill="#fbeccb"><circle cx="17" cy="88" r="2.200" /><circle cx="24" cy="93" r="1.600" /><circle cx="10" cy="93" r="1.500" /></g>
+    <Asleep x={61} y={60} gap={8.5} />
   </svg>
 );
 
