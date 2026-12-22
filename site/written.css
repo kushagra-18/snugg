@@ -6,19 +6,25 @@
 /* Privacy, terms, security and help: a sheet of paper on the same hill. */
 .written {
   --link: #8a4f22;
+  /* How tall the hills come out, so the words can stay in the sky above them. */
+  --hills: max(212px, 22.6vw);
   background: #567550;
 }
 .sky {
   position: relative;
   overflow: clip;
-  padding: 150px 0 210px;
-  background: linear-gradient(var(--sky), #d5dcc9 260px, var(--dusk) 470px);
+  padding: 136px 0 calc(var(--hills) + 26px);
+  background: linear-gradient(var(--sky), #dfe0c8 230px, var(--dusk) 400px);
 }
 .sky .view {
   inset: auto 0 -2px;
   height: 440px;
 }
 .sky .view::after {
+  display: none;
+}
+/* This cloud drifts behind the words. */
+.sky .view svg > g:first-of-type {
   display: none;
 }
 .sky .branch {
@@ -33,14 +39,14 @@
   font-size: clamp(44px, 6vw, 74px);
 }
 .sky p {
-  max-width: 400px;
+  max-width: 460px;
   margin-top: 18px;
   font-size: 20px;
 }
 .sheet {
   position: relative;
   max-width: 1040px;
-  margin-top: -130px;
+  margin-top: calc(150px - var(--hills));
   padding: 60px 64px 72px;
   border-radius: 28px;
   background: #fffdf8;
@@ -51,7 +57,7 @@ main:has(.sheet) {
 }
 #nib {
   position: absolute;
-  right: 64px;
+  right: 300px;
   bottom: calc(100% - 12px);
   height: 136px;
 }
@@ -200,7 +206,7 @@ main:has(.sheet) {
 
 @media (max-width: 860px) {
   .sky {
-    padding: 118px 0 190px;
+    padding-top: 112px;
   }
   .sky .branch {
     top: -10px;
@@ -209,7 +215,7 @@ main:has(.sheet) {
   }
   .sheet {
     width: calc(100% - 24px);
-    margin-top: -100px;
+    margin-top: calc(124px - var(--hills));
     padding: 34px 22px 44px;
     border-radius: 22px;
   }
